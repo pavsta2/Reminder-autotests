@@ -29,9 +29,9 @@ disabled/удалена из DOM) — поэтому клик по ней не �
 from __future__ import annotations
 
 import re
-from typing import Optional
 
-from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from config.settings import get_settings
 from pages.base_page import BasePage
@@ -145,7 +145,7 @@ class LoginPage(BasePage):
                 return True
         return False
 
-    def is_logged_in(self, timeout_ms: Optional[int] = None) -> bool:
+    def is_logged_in(self, timeout_ms: int | None = None) -> bool:
         """Грубая проверка: ушли с id.atlassian.com на инстанс Jira."""
         try:
             self.page.wait_for_url(

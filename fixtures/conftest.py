@@ -2,24 +2,20 @@
 Общие фикстуры фреймворка: конфигурация, переиспользование сессии браузера
 (storage_state) и вложения в Allure при падении теста.
 """
-
 from __future__ import annotations
-
 import os
 from collections.abc import Iterator
 from pathlib import Path
-
 import allure
 import pytest
 from playwright.sync_api import Browser, Page
-
 from config.settings import Settings, get_settings
+from pages.components.reminder_modal import ReminderModal
 from pages.components.reminder_panel import Environment
 from pages.issue_page import IssuePage
 from pages.login_page import LoginPage
 from scripts.generate_storage_state import login_and_save_storage_state
 from utils.mail_client import MailClient
-from pages.components.reminder_modal import ReminderModal
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -29,22 +25,20 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     на инстансах, где одновременно установлено несколько окружений (см.
     docstring ReminderPanel, п.6, и IssuePage) — например:
     `pytest --app-env=stg tests/ui/test_reminder_recipients.py`.
-
     На инстансах с единственной инсталляцией (CPR1/REMCL) флаг можно не
-    указывать — дефолтный "prod" соответствует прежнему поведению.
-
-    Эта функция определена здесь (fixtures/conftest.py), а не в корневом
-    conftest.py, но исправно подхватывается pytest: корневой conftest.py
-    подключает этот модуль как плагин через `pytest_plugins =
-    ["fixtures.conftest"]` НА РАННЕЙ стадии (до финального разбора argv),
-    поэтому pytest_addoption отсюда учитывается точно так же, как если бы
-    был объявлен прямо в корневом conftest.py — проверено механически
-    отдельным изолированным pytest-проектом, воспроизводящим эту же схему
-    (root conftest.py -> pytest_plugins -> fixtures/conftest.py с
-    pytest_addoption): `pytest --app-env=stg` и дефолт без флага оба
-    отработали корректно, а `--app-env=bogus` корректно упал с ошибкой
-    argparse "invalid choice".
-    """
+     указывать — дефолтный "prod" соответствует прежнему поведению.
+     Эта функция определена здесь (fixtures/conftest.py), а не в корневом
+     conftest.py, но исправно подхватывается pytest: корневой conftest.py
+     подключает этот модуль как плагин через `pytest_plugins =
+     ["fixtures.conftest"]` НА РАННЕЙ стадии (до финального разбора argv),
+     поэтому pytest_addoption отсюда учитывается точно так же, как если бы
+     был объявлен прямо в корневом conftest.py — проверено механически
+     отдельным изолированным pytest-проектом, воспроизводящим эту же схему
+     (root conftest.py -> pytest_plugins -> fixtures/conftest.py с
+     pytest_addoption): `pytest --app-env=stg` и дефолт без флага оба
+     отработали корректно, а `--app-env=bogus` корректно упал с ошибкой
+     argparse "invalid choice".
+     """
     parser.addoption(
         "--app-env",
         action="store",
@@ -72,6 +66,31 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "`pytest --issue-key=PKP-5 --app-env=stg ...`."
         ),
     )
+
+
+def pytest_make_parametrize_id(config: pytest.Config, val: object, argname: str) -> str | None:
+    """
+    Хук для кастомизации ID параметризованных тестов в nodeid.
+
+    Проблема: при запуске тестов через pytest-playwright с параметризацией
+    по `case_id` (например, `@pytest.mark.parametrize("case_id", ["REMCL-1235"])`),
+    в nodeid теста появляется префикс браузера (например, `[chromium-REMCL-1235]`).
+    Deviniti RTM при импорте JUnit XML ищет ключ тест-кейса в формате `[REMCL-XXXX]`,
+    но когда есть префикс `chromium-`, RTM не может его корректно извлечь, и тест
+    не привязывается к существующему Test Case.
+
+    Решение: этот хук проверяет, является ли значение параметра строкой, начинающейся
+    с "REMCL-", и если да — возвращает только эту строку (например, "REMCL-1235")
+    без префикса браузера. Для всех остальных параметров используется дефолтное
+    поведение pytest.
+
+    Результат: в JUnit XML nodeid теста будет выглядеть как
+    `test_remcl_1235_repeat_toggle_resets_frequency_to_defaults[REMCL-1235]`,
+    и RTM сможет корректно привязать результат к Test Case.
+    """
+    if argname == "case_id" and isinstance(val, str) and val.startswith("REMCL-"):
+        return val
+    return None
 
 
 @pytest.fixture(scope="session")
@@ -126,17 +145,15 @@ def _storage_state_is_valid(
     редиректнула на логин (id.atlassian.com). Используется только для
     sanity-проверки перед прогоном — поэтому навигация здесь намеренно
     упрощена, без retry из BasePage.goto на транзиентные сбои Atlassian CDN.
-
     Обобщённая версия (параметризована storage_state_path/target_url, а не
-    жёстко привязана к settings.storage_state_path/settings.my_reminders_url
-    обычного пользователя) — чтобы её же переиспользовать для ВТОРОГО
-    тестового аккаунта (см. _ensured_without_group_reminder_permission_
-    storage_state ниже), без копипасты (см. правило DRY в Project
-    Instructions).
-    """
+     жёстко привязана к settings.storage_state_path/settings.my_reminders_url
+     обычного пользователя) — чтобы её же переиспользовать для ВТОРОГО
+     тестового аккаунта (см. _ensured_without_group_reminder_permission_
+     storage_state ниже), без копипасты (см. правило DRY в Project
+     Instructions).
+     """
     if not storage_state_path.exists():
         return False
-
     context = browser.new_context(storage_state=str(storage_state_path))
     try:
         page = context.new_page()
@@ -164,28 +181,25 @@ def _ensured_storage_state(browser: Browser, settings: Settings) -> Path:
     все созданные дальше контексты тестов продолжали бы использовать старый/
     отсутствующий storage_state. Поэтому проверка и, если нужно, логин должны
     случиться раньше, а не внутри отдельных фикстур страниц типа issue_page.
-
     Если storage_state отсутствует или протух — автоматически прогоняет тот
-    же флоу логина, что и `python -m scripts.generate_storage_state`
-    (включая обработку email-кода через EMAIL_OTP_CODE или интерактивный
-    input(), и отказ от предложения 2FA — см. scripts/generate_storage_state.py
-    и pages/login_page.py). Если и это не помогло (неверные креды, код не
-    пришёл и т.п.) — падает с понятной ошибкой сразу в начале прогона, а не
-    по отдельности в каждом тесте, которому нужна авторизация.
-
-    ВАЖНО: при протухшей/отсутствующей сессии первый запуск pytest после
-    этого добавит реальный живой логин (секунды — десятки секунд, а при
-    запросе email-кода без EMAIL_OTP_CODE — паузу на интерактивный ввод кода
-    с почты, совершенно так же, как при ручном запуске скрипта). Это
-    осознанный компромисс: вместо отдельного ручного шага "сначала запустите
-    scripts.generate_storage_state" прогон сам делает это по требованию.
-    Если это нежелательно (например, не хочется, чтобы pytest незаметно
-    открывал живой логин) — выставьте SKIP_AUTO_LOGIN=1, тогда при протухшей
-    сессии будет фейл с инструкцией вместо автологина.
-    """
+     же флоу логина, что и `python -m scripts.generate_storage_state`
+     (включая обработку email-кода через EMAIL_OTP_CODE или интерактивный
+     input(), и отказ от предложения 2FA — см. scripts/generate_storage_state.py
+     и pages/login_page.py). Если и это не помогло (неверные креды, код не
+     пришёл и т.п.) — падает с понятной ошибкой сразу в начале прогона, а не
+     по отдельности в каждом тесте, которому нужна авторизация.
+     ВАЖНО: при протухшей/отсутствующей сессии первый запуск pytest после
+     этого добавит реальный живой логин (секунды — десятки секунд, а при
+     запросе email-кода без EMAIL_OTP_CODE — паузу на интерактивный ввод кода
+     с почты, совершенно так же, как при ручном запуске скрипта). Это
+     осознанный компромисс: вместо отдельного ручного шага "сначала запустите
+     scripts.generate_storage_state" прогон сам делает это по требованию.
+     Если это нежелательно (например, не хочется, чтобы pytest незаметно
+     открывал живой логин) — выставьте SKIP_AUTO_LOGIN=1, тогда при протухшей
+     сессии будет фейл с инструкцией вместо автологина.
+     """
     if _session_is_valid(browser, settings):
         return settings.storage_state_path
-
     if os.environ.get("SKIP_AUTO_LOGIN"):
         pytest.fail(
             "storage_state отсутствует или протух "
@@ -193,9 +207,7 @@ def _ensured_storage_state(browser: Browser, settings: Settings) -> Path:
             "автологин отключён. Сгенерируйте сессию вручную: "
             "python -m scripts.generate_storage_state (см. README)."
         )
-
     login_and_save_storage_state(settings, browser=browser)
-
     if not _session_is_valid(browser, settings):
         pytest.fail(
             "Не удалось автоматически получить валидную сессию "
@@ -203,7 +215,6 @@ def _ensured_storage_state(browser: Browser, settings: Settings) -> Path:
             "Проверьте креды в .env и попробуйте запустить вручную: "
             "python -m scripts.generate_storage_state (см. README)."
         )
-
     return settings.storage_state_path
 
 
@@ -214,10 +225,10 @@ def browser_context_args(
     """
     Расширяем стандартные аргументы контекста pytest-playwright:
     - переиспользуем (и при необходимости автоматически регенерируем —
-      см. _ensured_storage_state выше) сохранённую сессию обычного
-      пользователя (storage_state);
+    см. _ensured_storage_state выше) сохранённую сесси ю обычного
+    пользователя (storage_state);
     - фиксируем локаль/часовой пояс, т.к. UI плагина завязан на часовой пояс
-      пользователя (см. ReminderPanel: "Your time zone: ...").
+    пользователя (см. ReminderPanel:  "Your time zone: ... ").
     """
     return {
         **browser_context_args,
@@ -265,33 +276,28 @@ def _ensured_without_group_reminder_permission_storage_state(
     """
     Аналог _ensured_storage_state (см. выше), но для ВТОРОГО тестового
     аккаунта — пользователя без права на групповые ремайндеры.
-
     Если JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_EMAIL/_PASSWORD не
-    заданы в .env — возвращает None (а не падает и не логинится под обычным
-    пользователем по ошибке): единственное отображаемое имя, которое могло
-    быть задано раньше (JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_
-    DISPLAY_NAME), НЕДОСТАТОЧНО, чтобы реально залогиниться под этим
-    аккаунтом. Тест/фикстура, которой нужна эта сессия (см.
-    user_without_group_reminder_permission_page ниже), сами honestly
-    skip'аются, увидев None — ровно тот же принцип, что уже применяется к
-    multiple_groups в tests/ui/test_reminder_recipients.py при недостатке
-    настроенных групп.
-
-    Намеренно НЕ использует SKIP_AUTO_LOGIN обычного пользователя — если
-    креды этого пользователя заданы, автологин под ним выполняется всегда
-    (сам факт настройки этих переменных в .env — осознанное решение
-    завести этот тест, а не случайность, в отличие от основной сессии,
-    которая нужна почти всем тестам).
-    """
+     заданы в .env — возвращает None (а не падает и не логинится под обычным
+     пользователем по ошибке): единственное отображаемое имя, которое могло
+     быть задано раньше (JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_
+     DISPLAY_NAME), НЕДОСТАТОЧНО, чтобы реально залогиниться под этим
+     аккаунтом. Тест/фикстура, которой нужна эта сессия (см.
+     user_without_group_reminder_permission_page ниже), сами honestly
+     skip'аются, увидев None — ровно тот же принцип, что уже применяется к
+     multiple_groups в tests/ui/test_reminder_recipients.py при недостатке
+     настроенных групп.
+     Намеренно НЕ использует SKIP_AUTO_LOGIN обычного пользователя — если
+     креды этого пользователя заданы, автологин под ним выполняется всегда
+     (сам факт настройки этих переменных в .env — осознанное решение
+     завести этот тест, а не случайность, в отличие от основной сессии,
+     которая нужна почти всем тестам).
+     """
     if not settings.has_user_without_group_reminder_permission_credentials():
         return None
-
     state_path = settings.without_group_reminder_permission_storage_state_path
     target_url = settings.my_reminders_url
-
     if _storage_state_is_valid(browser, state_path, target_url=target_url):
         return state_path
-
     login_and_save_storage_state(
         settings,
         browser=browser,
@@ -302,7 +308,6 @@ def _ensured_without_group_reminder_permission_storage_state(
         storage_state_path=state_path,
         account_label="пользователя без права на групповые ремайндеры",
     )
-
     if not _storage_state_is_valid(browser, state_path, target_url=target_url):
         pytest.fail(
             "Не удалось автоматически получить валидную сессию пользователя "
@@ -312,7 +317,6 @@ def _ensured_without_group_reminder_permission_storage_state(
             "python -m scripts.generate_storage_state "
             "--as=without_group_reminder_permission (см. README)."
         )
-
     return state_path
 
 
@@ -325,23 +329,21 @@ def user_without_group_reminder_permission_page(
     Страница в НОВОМ, НЕЗАВИСИМОМ от обычного пользователя контексте —
     авторизованная под тестовым аккаунтом без права 'Ability to create
     reminders for groups or roles' (см. REMCL-1076/1079/1065).
-
     Honestly skip'ает тест (а не падает/не подменяет обычным
-    пользователем), если JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_EMAIL/
-    _PASSWORD не заданы в .env — см. docstring _ensured_without_group_
-    reminder_permission_storage_state выше и .env.example.
-
-    НАМЕРЕННО НЕ берёт готовый словарь из фикстуры `browser_context_args`
-    (как это делает, например, `fresh_page` выше) — `browser_context_args`
-    session-scope и сама тянет `_ensured_storage_state` ОБЫЧНОГО
-    пользователя, то есть при первом обращении попыталась бы
-    залогинить/провалидировать ЕГО сессию, даже если тест этой фикстурой
-    вообще не пользуется. Это сделало бы тесты на втором пользователе
-    зависимыми от валидности credentials первого — прямо противоречит
-    смыслу "независимая сессия". Поэтому локаль/часовой пояс здесь
-    продублированы (те же значения, что и в browser_context_args) явно,
-    а не унаследованы.
-    """
+     пользователем), если JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_EMAIL/
+     _PASSWORD не заданы в .env — см. docstring _ensured_without_group_
+     reminder_permission_storage_state выше и .env.example.
+     НАМЕРЕННО НЕ берёт готовый словарь из фикстуры `browser_context_args`
+     (как это делает, например, `fresh_page` выше) — `browser_context_args`
+     session-scope и сама тянет `_ensured_storage_state` ОБЫЧНОГО
+     пользователя, то есть при первом обращении попыталась бы
+     залогинить/провалидировать ЕГО сессию, даже если тест этой фикстурой
+     вообще не пользуется. Это сделало бы тесты на втором пользователе
+     зависимыми от валидности credentials первого — прямо противоречит
+     смыслу "независимая сессия". Поэтому локаль/часовой пояс здесь
+     продублированы (те же значения, что и в browser_context_args) явно,
+     а не унаследованы.
+     """
     if _ensured_without_group_reminder_permission_storage_state is None:
         pytest.skip(
             "JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_EMAIL/_PASSWORD не "
@@ -349,7 +351,6 @@ def user_without_group_reminder_permission_page(
             "пользователя без права на групповые ремайндеры, пропущен "
             "(см. REMCL-1076/1079/1065 и .env.example)."
         )
-
     context = browser.new_context(
         locale="ru-RU",
         timezone_id="Europe/Moscow",
@@ -383,7 +384,6 @@ def mail_client(settings: Settings) -> MailClient:
     @pytest.mark.email, которым нужно подтвердить, что плагин Reminder
     РЕАЛЬНО отправил письмо (а не только показал что-то в UI) — например,
     проверка дедупликации получателей, REMCL-1114.
-
     Honestly skip'ает тест (а не падает с неясной ошибкой IMAP-подключения
     или не притворяется обычным пользователем), если MAIL_IMAP_HOST/
     _LOGIN/_PASSWORD не заданы в .env — см. Settings.has_mail_imap_
@@ -405,25 +405,23 @@ def _get_page_even_if_setup_failed(item) -> Page | None:
     """
     Достаёт текущую `page`, даже если тест упал ВНУТРИ фикстуры (setup),
     не дойдя до тела теста.
-
     `item.funcargs` заполняется ТОЛЬКО когда весь граф фикстур теста
-    успешно разрешился — если упадёт фикстура в середине цепочки (например,
-    recipients_modal после того, как issue_page/page уже отработали), то
-    `item.funcargs.get("page")` вернёт None, даже если `page` была создана
-    и уже успела что-то сделать (проверено механически: простой фикстуре,
-    которая берёт `page`, что-то на ней делает и затем падает, — funcargs
-    оказывается пуст). Поэтому при setup-падении лезем напрямую в кеш
-    результата фикстуры `page` через `item._fixtureinfo.name2fixturedefs`
-    (у каждого `FixtureDef` после успешного выполнения `cached_result`
-    хранит `(result, cache_key, exc_info)`) — это уже сработавшая фикстура,
-    просто ещё не попавшая в funcargs. Используется приватный API pytest,
-    но именно так эту задачу решают сами авторы pytest-playwright/allure-
-    pytest в похожих плагинах; альтернативы через публичный API нет.
-    """
+     успешно разрешился — если упадёт фикстура в середине цепочки (например,
+     recipients_modal после того, как issue_page/page уже отработали), то
+     `item.funcargs.get("page")` вернёт None, даже если `page` была создана
+     и уже успела что-то сделать (проверено механически: простой фикстуре,
+     которая берёт `page`, что-то на ней делает и затем падает, — funcargs
+     оказывается пуст). Поэтому при setup-падении лезем напрямую в кеш
+     результата фикстуры `page` через `item._fixtureinfo.name2fixturedefs`
+     (у каждого `FixtureDef` после успешного выполнения `cached_result`
+     хранит `(result, cache_key, exc_info)`) — это уже сработавшая фикстура,
+     просто ещё не попавшая в funcargs. Используется приватный API pytest,
+     но именно так эту задачу решают сами авторы pytest-playwright/allure-
+     pytest в похожих плагинах; альтернативы через публичный API нет.
+     """
     page = item.funcargs.get("page")
     if page is not None:
         return page
-
     fixturedefs = item._fixtureinfo.name2fixturedefs.get("page")
     if not fixturedefs:
         return None
@@ -439,37 +437,32 @@ def pytest_runtest_makereport(item, call):
     """
     Сохраняет отчёт по каждой фазе прогона (setup/call/teardown) и, если
     тест упал на setup или call, сразу же прикладывает в Allure скриншот,
-    HTML-дамп страницы и текущий URL — пока `page` ещё жива.
-
+    HTML-дамп страницы и текущий URL — пока`page` ещё жива.
     РАНЬШЕ это делалось отдельной autouse-фикстурой
-    `_attach_debug_info_on_failure` с `yield`, и её код после `yield`
-    (teardown) ничего не прикладывал: pytest инстанцирует autouse-фикстуру
-    БЕЗ зависимостей раньше, чем обычную `page` (которую тянет issue_page/
-    recipients_modal), а финализация идёт в обратном порядке — значит
-    `page`/`context` от pytest-playwright закрывались ПЕРВЫМИ, и только
-    потом резюмировался `_attach_debug_info_on_failure`, пытаясь сделать
-    screenshot/content() на уже закрытой странице. Исключение тихо
-    проглатывалось в `try/except: pass`, поэтому вложений не было вообще
-    ни у одного теста. Здесь же это выполняется прямо в фазе "call"/"setup"
-    hook'а makereport — ДО того как teardown фикстур теста вообще начнётся,
-    пока `page` точно ещё открыта.
-
-    ДОПОЛНЕНО: падение именно на "setup" (например, recipients_modal упала
-    внутри open_create_modal/wait_until_ready, не дойдя до теста) сначала
-    всё равно оставалось без скриншота — см. _get_page_even_if_setup_failed
-    выше за объяснением и проверкой.
-    """
+     `_attach_debug_info_on_failure` с `yield`, и её код после `yield`
+     (teardown) ничего не прикладывал: pytest инстанцирует autouse-фикстуру
+     БЕЗ зависимостей раньше, чем обычную `page` (которую тянет issue_page/
+     recipients_modal), а финализация идёт в обратном порядке — значит
+     `page`/`context` от pytest-playwright закрывались ПЕРВЫМИ, и только
+     потом резюмировался `_attach_debug_info_on_failure`, пытаясь сделать
+     screenshot/content() на уже закрытой странице. Исключение тихо
+     проглатывалось в `try/except: pass`, поэтому вложений не было вообще
+     ни у одного теста. Здесь же это выполняется прямо в фазе "call"/"setup"
+     hook'а makereport — ДО того как teardown фикстур теста вообще начнётся,
+     пока `page` точно ещё открыта.
+     ДОПОЛНЕНО: падение именно на "setup" (например, recipients_modal упала
+     внутри open_create_modal/wait_until_ready, не дойдя до теста) сначала
+     всё равно оставалось без скриншота — см. _get_page_even_if_setup_failed
+     выше за объяснением и проверкой.
+     """
     outcome = yield
     report = outcome.get_result()
     setattr(item, f"rep_{report.when}", report)
-
     if report.when not in ("setup", "call") or not report.failed:
         return
-
     page = _get_page_even_if_setup_failed(item)
     if page is None:
         return
-
     try:
         allure.attach(
             page.screenshot(full_page=True),
@@ -478,7 +471,6 @@ def pytest_runtest_makereport(item, call):
         )
     except Exception:
         pass
-
     try:
         allure.attach(
             page.content(),
@@ -487,7 +479,6 @@ def pytest_runtest_makereport(item, call):
         )
     except Exception:
         pass
-
     try:
         allure.attach(page.url, name="url", attachment_type=allure.attachment_type.TEXT)
     except Exception:
@@ -500,19 +491,17 @@ def reminder_modal(issue_page: IssuePage, issue_key: str) -> ReminderModal:
     Открывает страницу задачи, разворачивает секцию Reminder (если свёрнута)
     и открывает модалку создания ремайндера через кнопку Create.
     Возвращает готовый к использованию ReminderModal.
-
     Используется тестами блока When (test_reminder_when_field.py) и любыми
     другими тестами, которым нужна открытая форма "New reminder".
     """
     # Открываем страницу задачи и закрываем онбординг-оверлеи, если есть
     issue_page.open(issue_key)
-
     # Разворачиваем секцию, если она свёрнута (обычно уже развёрнута,
     # но на всякий случай — см. докстринг ReminderPanel про
     # aria-expanded="true" по умолчанию)
     issue_page.reminder_panel.expand()
-
+    modal = issue_page.reminder_panel.open_create_modal()
     # Кликаем Create и ждём готовности формы.
     # ВАЖНО: open_create_modal() сам вызывает wait_until_ready(),
     # поэтому повторно ждать не нужно.
-    return issue_page.reminder_panel.open_create_modal()
+    return modal

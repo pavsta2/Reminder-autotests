@@ -43,10 +43,10 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from playwright.sync_api import Browser, sync_playwright  # noqa: E402
+from playwright.sync_api import Browser, sync_playwright
 
-from config.settings import Settings, get_settings  # noqa: E402
-from pages.login_page import LoginPage  # noqa: E402
+from config.settings import Settings, get_settings
+from pages.login_page import LoginPage
 
 # Известные "профили" аккаунтов для CLI-флага --as (см. main() ниже). Ключ —
 # значение флага; значения берутся из соответствующих полей Settings.

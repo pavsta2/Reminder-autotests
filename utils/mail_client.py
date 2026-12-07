@@ -100,7 +100,7 @@ import imaplib
 import logging
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from imap_tools import AND, MailBox
 
@@ -201,7 +201,7 @@ class MailClient:
                 "некорректно сравниться с датой письма на сервере."
             )
 
-        since_date = since.astimezone(timezone.utc).date()
+        since_date = since.astimezone(UTC).date()
         found: list[MatchedEmail] = []
 
         try:
@@ -222,7 +222,7 @@ class MailClient:
 
                     msg_date = msg.date
                     if msg_date.tzinfo is None:
-                        msg_date = msg_date.replace(tzinfo=timezone.utc)
+                        msg_date = msg_date.replace(tzinfo=UTC)
                     if msg_date < since:
                         continue
 
@@ -281,7 +281,7 @@ class MailClient:
         if since.tzinfo is None:
             raise ValueError("since должен быть timezone-aware datetime (см. _search).")
 
-        since_date = since.astimezone(timezone.utc).date()
+        since_date = since.astimezone(UTC).date()
         subjects: list[str] = []
 
         try:
@@ -299,7 +299,7 @@ class MailClient:
                 ):
                     msg_date = msg.date
                     if msg_date.tzinfo is None:
-                        msg_date = msg_date.replace(tzinfo=timezone.utc)
+                        msg_date = msg_date.replace(tzinfo=UTC)
                     if msg_date < since:
                         continue
                     subjects.append(msg.subject or "")

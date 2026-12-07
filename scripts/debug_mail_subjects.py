@@ -50,7 +50,7 @@ Date-заголовке — вполне реальная причина).
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from config.settings import get_settings
 from utils.mail_client import MailClient
@@ -113,7 +113,7 @@ def main() -> None:
         print(f"    date (распарсенный, tzinfo={info.date.tzinfo!r})={info.date!r}")
     print()
 
-    since = datetime.now(timezone.utc) - timedelta(minutes=args.minutes)
+    since = datetime.now(UTC) - timedelta(minutes=args.minutes)
     subjects = client.list_recent_subjects(since, limit=20, folder=args.folder)
 
     folder_label = args.folder or "INBOX"

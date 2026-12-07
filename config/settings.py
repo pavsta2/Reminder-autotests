@@ -1,11 +1,9 @@
 """
 Конфигурация тестового фреймворка.
-
 Значения читаются из переменных окружения / файла .env (см. .env).
 Используем pydantic-settings, чтобы конфиг был валидирован и типизирован,
 а не разбросан по os.environ в разных модулях.
 """
-
 from __future__ import annotations
 
 from functools import lru_cache
@@ -35,6 +33,7 @@ class Settings(BaseSettings):
     # --- Обычный тестовый пользователь ---
     jira_user_email: str
     jira_user_password: SecretStr
+
     # Отображаемое имя обычного тестового пользователя — ровно так, как оно
     # показывается в теге Recipients (подтверждено живым прогоном для
     # REMCL-1063: по умолчанию при открытии формы в Recipients уже стоит тег
@@ -128,6 +127,7 @@ class Settings(BaseSettings):
             "тестового пользователя (JIRA_USER_DISPLAY_NAME)."
         ),
     )
+
     jira_test_group_containing_mail_recipient: str | None = Field(
         default=None,
         description=(
@@ -174,6 +174,7 @@ class Settings(BaseSettings):
             "recipients.py)."
         ),
     )
+
     # Email/пароль этого пользователя — ОБЯЗАТЕЛЬНЫ, чтобы реально залогиниться
     # под ним и получить отдельный storage_state (одного отображаемого имени
     # выше для этого недостаточно). Опционально на уровне Settings: если не
@@ -189,6 +190,7 @@ class Settings(BaseSettings):
             "storage_state (см. REMCL-1076/1079/1065)."
         ),
     )
+
     jira_user_without_group_reminder_permission_password: SecretStr | None = Field(
         default=None,
         description=(
@@ -197,6 +199,7 @@ class Settings(BaseSettings):
             "REMINDER_PERMISSION_EMAIL выше)."
         ),
     )
+
     # --- Пользователи БЕЗ доступа к тестовой задаче (REMCL-2736) ---
     # В отличие от jira_user_without_group_reminder_permission_* выше,
     # ОТДЕЛЬНАЯ storage_state-сессия здесь НЕ нужна: по смыслу RTM
@@ -235,6 +238,7 @@ class Settings(BaseSettings):
     browser: Literal["chromium", "firefox", "webkit"] = "chromium"
     headless: bool = True
     default_timeout_ms: int = 10_000
+
     # Канал установленного в системе браузера (chrome / msedge / chrome-beta / ...),
     # чтобы Playwright водил уже стоящий в ОС Google Chrome / Edge вместо
     # скачивания своего бандлованного Chromium. Нужно, когда playwright install
@@ -264,12 +268,14 @@ class Settings(BaseSettings):
     mail_imap_port: int = 993
     mail_imap_login: str | None = None
     mail_imap_password: SecretStr | None = None
+
     # Таймаут/интервал поллинга почты в MailClient.wait_for_email (секунды).
     # Дефолт 90/5 подобран с запасом поверх наблюдаемого на тестовом
     # инстансе времени доставки (обычно до ~1 минуты) — см. README. Если на
     # практике письма идут дольше, увеличьте MAIL_WAIT_TIMEOUT_S в .env.
     mail_wait_timeout_s: int = 90
     mail_poll_interval_s: int = 5
+
     # ДОБАВЛЕНО (2026-11-19, по живому прогону — "imaplib.IMAP4.abort:
     # command: LOGOUT => socket error: EOF" и зависания теста на этом шаге
     # без этого таймаута): таймаут (сек) на КАЖДУЮ отдельную сокет-операцию
@@ -286,10 +292,65 @@ class Settings(BaseSettings):
     # следующую", а не в бесконечное зависание или падение всего теста.
     mail_imap_timeout_s: int = 20
 
+    # ========================================================================
+    # Deviniti RTM (Requirements and Test Management) Integration
+    # ========================================================================
+    # Переменные для загрузки результатов автотестов в Deviniti RTM
+    # через REST API (см. scripts/upload_to_rtm.py и README).
+    #
+    # Как получить API-токен:
+    #   1. В Jira: Apps → RTM → … (More actions) → App settings → API Tokens
+    #   2. Generate Token → Access: "Automation" → выбрать пользователя →
+    #      задать Label и срок действия → Generate
+    #   3. Скопировать токен (показывается только один раз) и сохранить
+    #      в .env как RTM_API_TOKEN
+    #
+    # Базовый URL зависит от Data Residency (узнать можно в Apps → RTM → …
+    # → REST API authentication):
+    #   - US/Global: https://rtm-us.deviniti.com/api
+    #   - EU:        https://rtm-eu.deviniti.com/api  (дефолт)
+    #   - Gov Cloud: https://rtm-agc.deviniti.com/api
+    # ========================================================================
+    rtm_api_token: str = Field(
+        description=(
+            "API токен из настроек RTM (Apps > RTM > App settings > "
+            "API Tokens). Сгенерировать с доступом 'Automation'."
+        ),
+    )
+
+    rtm_api_base_url: str = Field(
+        default="https://rtm-eu.deviniti.com/api",
+        description=(
+            "Базовый URL RTM REST API. Зависит от data residency "
+            "(rtm-us / rtm-eu / rtm-agc). Проверить в Apps > RTM > … > "
+            "REST API authentication."
+        ),
+    )
+
+    rtm_project_key: str = Field(
+        default="REMCL",
+        description=(
+            "Ключ проекта Jira, в котором включен RTM. Используется как "
+            "projectKey в запросе импорта результатов."
+        ),
+    )
+
+    rtm_job_url: str = Field(
+        default="https://localhost/local-run",
+        description=(
+            "URL задачи CI/локального запуска. Обязателен для RTM API "
+            "(должен начинаться с http/https). Для локальных прогонов "
+            "используется заглушка."
+        ),
+    )
+
+    # ========================================================================
+    # Helper-методы
+    # ========================================================================
+
     def has_group_containing_creator(self) -> bool:
         """
         True, если в .env задана JIRA_TEST_GROUP_CONTAINING_CREATOR.
-
         ИСПРАВЛЕНО (2026-11-19): REMCL-1114 больше НЕ использует этот
         метод — см. has_mail_test_recipient_and_group() ниже. Оставлен
         для другого теста, которому важен именно creator.

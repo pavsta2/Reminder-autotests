@@ -8,9 +8,9 @@ from __future__ import annotations
 import re
 import time
 from pathlib import Path
-from typing import Optional, Union
 
-from playwright.sync_api import Locator, Page, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import Locator, Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from config.settings import get_settings
 
@@ -123,7 +123,7 @@ class BasePage:
         locator.wait_for(state="visible", timeout=self.timeout)
         locator.click()
 
-    def click_if_visible(self, locator: Locator, timeout_ms: Optional[int] = None) -> bool:
+    def click_if_visible(self, locator: Locator, timeout_ms: int | None = None) -> bool:
         """
         Клик по элементу, если он появился за timeout_ms — иначе тихо продолжаем.
         Используется для необязательных диалогов (например, отказ от 2FA-промпта).
@@ -147,7 +147,7 @@ class BasePage:
 
     # --- Чтение состояния (без assert'ов — тест решает, что с этим делать) ---
 
-    def is_visible(self, locator: Locator, timeout_ms: Optional[int] = None) -> bool:
+    def is_visible(self, locator: Locator, timeout_ms: int | None = None) -> bool:
         try:
             locator.wait_for(state="visible", timeout=timeout_ms or self.timeout)
             return True
@@ -160,12 +160,12 @@ class BasePage:
 
     # --- Диагностика на падение ---
 
-    def screenshot(self, path: Union[str, Path]) -> None:
+    def screenshot(self, path: str | Path) -> None:
         self.page.screenshot(path=str(path), full_page=True)
 
     # --- Онбординг-оверлеи (Quickstart, Rovo, coachmark-тултипы и т.п.) ---
 
-    def dismiss_onboarding_overlays(self, rounds: int = 3) -> None:
+    def dismiss_onboarding_overlays(self, rounds: int = 2) -> None:
         """
         Best-effort закрытие всплывающих окон онбординга, которые Jira может
         показывать на первом визите в инстанс с нового браузерного профиля
@@ -195,7 +195,7 @@ class BasePage:
                     locator = self.page.get_by_role("button", name=name)
                 else:  # aria_label
                     locator = self.page.get_by_label(name)
-                if self.click_if_visible(locator.first, timeout_ms=1_500):
+                if self.click_if_visible(locator.first, timeout_ms=800):
                     clicked_any = True
             if not clicked_any:
                 break
@@ -216,7 +216,7 @@ class BasePage:
         """
         rovo_button = self.page.get_by_role("button", name=_ROVO_TOGGLE_BUTTON_NAME).first
         try:
-            rovo_button.wait_for(state="visible", timeout=1_500)
+            rovo_button.wait_for(state="visible", timeout=800)
         except PlaywrightTimeoutError:
             return
 
