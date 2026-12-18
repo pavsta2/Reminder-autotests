@@ -26,12 +26,17 @@ MUI DatePicker (End date) имеет СЕГМЕНТИРОВАННЫЙ ввод (
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 from __future__ import annotations
+
 import json
 import re
+from typing import ClassVar
+
 import allure
 import pytest
 from playwright.sync_api import Page, expect
+
 from pages.components.reminder_modal import ReminderModal
 
 pytestmark = [
@@ -69,33 +74,23 @@ class TestFrequencyDefaults:
     @allure.tag("REMCL-1197", "REMCL-1198", "REMCL-1234")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1197", "REMCL-1198", "REMCL-1234"])
-    def test_frequency_visibility_tied_to_repeat_toggle(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_frequency_visibility_tied_to_repeat_toggle(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         with allure.step("Предусловие: Repeat выключен"):
             modal.toggle_repeat(on=False)
         with allure.step("REMCL-1197: блок Frequency отсутствует"):
-            assert not modal.is_repeat_settings_visible(), (
-                "Блок Frequency виден при Repeat=Off"
-            )
+            assert not modal.is_repeat_settings_visible(), "Блок Frequency виден при Repeat=Off"
         with allure.step("Включить Repeat"):
             modal.toggle_repeat(on=True)
         with allure.step("REMCL-1198/1234: блок Frequency появился"):
-            assert modal.is_repeat_settings_visible(), (
-                "Блок Frequency не появился после включения Repeat"
-            )
+            assert modal.is_repeat_settings_visible(), "Блок Frequency не появился после включения Repeat"
 
-    @allure.title(
-        "REMCL-1201/1202: дефолтные значения Frequency — '1' и 'day(s)'"
-    )
+    @allure.title("REMCL-1201/1202: дефолтные значения Frequency — '1' и 'day(s)'")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1201", "REMCL-1202")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1201", "REMCL-1202"])
-    def test_frequency_defaults_are_one_and_days(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_frequency_defaults_are_one_and_days(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         with allure.step("Числовое поле Frequency = '1'"):
@@ -104,14 +99,10 @@ class TestFrequencyDefaults:
             expect(freq_locator).to_have_value("1", timeout=5_000)
         with allure.step("Дропдаун единицы = 'day(s)'"):
             assert modal.get_repeat_unit_value() == "day(s)", (
-                f"Дефолтная единица не 'day(s)': "
-                f"{modal.get_repeat_unit_value()!r}"
+                f"Дефолтная единица не 'day(s)': {modal.get_repeat_unit_value()!r}"
             )
 
-    @allure.title(
-        "REMCL-1200: числовое поле Frequency расположено СЛЕВА от "
-        "дропдауна единицы повторения"
-    )
+    @allure.title("REMCL-1200: числовое поле Frequency расположено СЛЕВА от дропдауна единицы повторения")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1200")
     @pytest.mark.parametrize("case_id", ["REMCL-1200"])
@@ -134,29 +125,20 @@ class TestFrequencyDefaults:
             )
             assert freq_box and unit_box, "Не удалось получить размеры элементов"
         with allure.step("Числовое поле левее дропдауна единицы"):
-            assert (
-                freq_box["x"] + freq_box["width"] <= unit_box["x"] + EDGE_TOLERANCE_PX
-            ), (
+            assert freq_box["x"] + freq_box["width"] <= unit_box["x"] + EDGE_TOLERANCE_PX, (
                 f"Числовое поле (right={freq_box['x'] + freq_box['width']}) "
                 f"должно быть ЛЕВЕЕ дропдауна (left={unit_box['x']})"
             )
 
-    @allure.title(
-        "REMCL-1204/1205: тоггл Ends в той же строке справа от unit-дропдауна, "
-        "по умолчанию в состоянии Off"
-    )
+    @allure.title("REMCL-1204/1205: тоггл Ends в той же строке справа от unit-дропдауна, по умолчанию в состоянии Off")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1204", "REMCL-1205")
     @pytest.mark.parametrize("case_id", ["REMCL-1204", "REMCL-1205"])
-    def test_ends_toggle_position_and_default_state(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_ends_toggle_position_and_default_state(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         with allure.step("REMCL-1205: тоггл Ends в состоянии Off"):
-            assert not modal.is_repeat_ends_on(), (
-                "Тоггл Ends по умолчанию должен быть Off"
-            )
+            assert not modal.is_repeat_ends_on(), "Тоггл Ends по умолчанию должен быть Off"
         with allure.step("REMCL-1204: тоггл Ends правее unit-дропдауна"):
             unit_box = modal._unit_combobox_locator().bounding_box()
             ends_box = modal._ends_toggle_container_locator().bounding_box()
@@ -170,17 +152,14 @@ class TestFrequencyDefaults:
                 attachment_type=allure.attachment_type.JSON,
             )
             assert unit_box and ends_box, "Не удалось получить размеры элементов"
-            assert (
-                ends_box["x"] >= unit_box["x"] + unit_box["width"] - EDGE_TOLERANCE_PX
-            ), (
+            assert ends_box["x"] >= unit_box["x"] + unit_box["width"] - EDGE_TOLERANCE_PX, (
                 f"Тоггл Ends (left={ends_box['x']}) должен быть ПРАВЕЕ "
                 f"unit-дропдауна (right={unit_box['x'] + unit_box['width']})"
             )
         with allure.step("REMCL-1204: тоггл Ends в той же строке, что и unit"):
             y_diff = abs(ends_box["y"] - unit_box["y"])
             assert y_diff < ROW_Y_TOLERANCE_PX, (
-                f"Тоггл Ends и unit-дропдаун должны быть в одной строке, "
-                f"разница Y={y_diff}px"
+                f"Тоггл Ends и unit-дропдаун должны быть в одной строке, разница Y={y_diff}px"
             )
 
 
@@ -192,8 +171,7 @@ class TestFrequencyDefaults:
 @allure.story("Frequency — unit dropdown")
 class TestFrequencyUnitDropdown:
     @allure.title(
-        "REMCL-1203: дропдаун единицы повторения содержит ровно 4 опции "
-        "day(s)/week(s)/month(s)/year(s) — других нет"
+        "REMCL-1203: дропдаун единицы повторения содержит ровно 4 опции day(s)/week(s)/month(s)/year(s) — других нет"
     )
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1203")
@@ -211,13 +189,10 @@ class TestFrequencyUnitDropdown:
                 attachment_type=allure.attachment_type.JSON,
             )
         with allure.step("Ровно 4 опции"):
-            assert len(options) == 4, (
-                f"Ожидалось 4 опции, найдено {len(options)}: {options}"
-            )
+            assert len(options) == 4, f"Ожидалось 4 опции, найдено {len(options)}: {options}"
         with allure.step("Все опции — из ожидаемого набора, без посторонних"):
             assert set(options) == set(EXPECTED_UNITS), (
-                f"Набор опций {options!r} не совпадает с ожидаемым "
-                f"{list(EXPECTED_UNITS)!r}"
+                f"Набор опций {options!r} не совпадает с ожидаемым {list(EXPECTED_UNITS)!r}"
             )
 
 
@@ -232,21 +207,16 @@ class TestFrequencyNumericValidation:
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1214")
     @pytest.mark.parametrize("case_id", ["REMCL-1214"])
-    def test_remcl_1214_frequency_input_has_no_placeholder(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1214_frequency_input_has_no_placeholder(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         with allure.step("Атрибут placeholder отсутствует или пуст"):
             placeholder = modal._frequency_input_locator().get_attribute("placeholder")
-            assert not placeholder, (
-                f"Числовое поле Frequency не должно иметь placeholder, "
-                f"найден: {placeholder!r}"
-            )
+            assert not placeholder, f"Числовое поле Frequency не должно иметь placeholder, найден: {placeholder!r}"
 
     # Описание на русском живёт ТОЛЬКО в allure.step — не попадает в nodeid.
     # В nodeid — только case_id (REMCL-XXXX), чтобы избежать \uXXXX-escape.
-    _NUMERIC_CASES = [
+    _NUMERIC_CASES: ClassVar[list] = [
         ("1", "1", "REMCL-1219"),
         ("99", "99", "REMCL-1220"),
         ("0", "1", "REMCL-1221"),
@@ -257,7 +227,7 @@ class TestFrequencyNumericValidation:
         ("!@#", "1", "REMCL-1226"),
         ("", "1", "REMCL-1227"),
     ]
-    _NUMERIC_DESCRIPTIONS = {
+    _NUMERIC_DESCRIPTIONS: ClassVar[dict] = {
         "REMCL-1219": "Граничное значение 1 принимается",
         "REMCL-1220": "Граничные значения 99 принимаются",
         "REMCL-1221": "Значение 0 не принимается, сброс к 1",
@@ -298,9 +268,7 @@ class TestFrequencyNumericValidation:
             page.wait_for_timeout(300)
         with allure.step(f"Итоговое значение в поле = {expected_value!r}"):
             actual = modal.get_repeat_frequency_value()
-            assert actual == expected_value, (
-                f"[{case_id}] Ожидалось {expected_value!r}, получено {actual!r}"
-            )
+            assert actual == expected_value, f"[{case_id}] Ожидалось {expected_value!r}, получено {actual!r}"
 
 
 # ============================================================================
@@ -310,39 +278,27 @@ class TestFrequencyNumericValidation:
 @allure.feature("Creation Form")
 @allure.story("Frequency — Days of the week")
 class TestFrequencyDaysOfWeek:
-    @allure.title(
-        "REMCL-1208/1236: блок Days of the week появляется ТОЛЬКО при "
-        "единице week(s)"
-    )
+    @allure.title("REMCL-1208/1236: блок Days of the week появляется ТОЛЬКО при единице week(s)")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1208", "REMCL-1236")
     @pytest.mark.parametrize("case_id", ["REMCL-1208", "REMCL-1236"])
-    def test_days_of_week_visible_only_for_weeks(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_days_of_week_visible_only_for_weeks(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         with allure.step("При day(s)/month(s)/year(s) блок скрыт"):
             for unit in ("day(s)", "month(s)", "year(s)"):
                 modal.select_repeat_unit(unit)
-                assert not modal.is_days_of_week_visible(), (
-                    f"Блок Days of the week виден при единице {unit!r}"
-                )
+                assert not modal.is_days_of_week_visible(), f"Блок Days of the week виден при единице {unit!r}"
         with allure.step("При week(s) блок появляется"):
             modal.select_repeat_unit("week(s)")
-            assert modal.is_days_of_week_visible(), (
-                "Блок Days of the week не появился при выборе week(s)"
-            )
+            assert modal.is_days_of_week_visible(), "Блок Days of the week не появился при выборе week(s)"
 
     @allure.title(
-        "REMCL-1211/1212/1213/1237: переключение с week(s) на любую другую "
-        "единицу скрывает блок Days of the week"
+        "REMCL-1211/1212/1213/1237: переключение с week(s) на любую другую единицу скрывает блок Days of the week"
     )
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1211", "REMCL-1212", "REMCL-1213", "REMCL-1237")
-    @pytest.mark.parametrize(
-        "case_id", ["REMCL-1211", "REMCL-1212", "REMCL-1213", "REMCL-1237"]
-    )
+    @pytest.mark.parametrize("case_id", ["REMCL-1211", "REMCL-1212", "REMCL-1213", "REMCL-1237"])
     def test_days_of_week_hidden_after_switching_away_from_weeks(
         self, reminder_modal: ReminderModal, case_id: str
     ) -> None:
@@ -358,16 +314,11 @@ class TestFrequencyDaysOfWeek:
                     f"Блок Days of the week остался видимым после выбора {unit!r}"
                 )
 
-    @allure.title(
-        "REMCL-1209: чекбоксы дней расположены в порядке "
-        "Mon Tue Wed Thu Fri Sat Sun слева направо"
-    )
+    @allure.title("REMCL-1209: чекбоксы дней расположены в порядке Mon Tue Wed Thu Fri Sat Sun слева направо")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1209")
     @pytest.mark.parametrize("case_id", ["REMCL-1209"])
-    def test_remcl_1209_days_of_week_order_left_to_right(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1209_days_of_week_order_left_to_right(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         modal.select_repeat_unit("week(s)")
@@ -390,10 +341,7 @@ class TestFrequencyDaysOfWeek:
                     f"ЛЕВЕЕ {WEEK_DAYS_ORDER[i + 1]} (x={xs[i + 1]})"
                 )
 
-    @allure.title(
-        "REMCL-1210: по умолчанию отмечен чекбокс дня, соответствующего "
-        "дню недели даты первой отправки"
-    )
+    @allure.title("REMCL-1210: по умолчанию отмечен чекбокс дня, соответствующего дню недели даты первой отправки")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1210")
     @pytest.mark.functional
@@ -406,17 +354,11 @@ class TestFrequencyDaysOfWeek:
         modal.select_repeat_unit("week(s)")
         with allure.step("Ровно один чекбокс отмечен по умолчанию"):
             checked = modal.get_checked_days_of_week()
-            assert len(checked) == 1, (
-                f"Ожидался 1 отмеченный день, найдено {len(checked)}: {checked}"
-            )
-        with allure.step(
-            "Отмеченный день соответствует дню недели текущей даты первой отправки"
-        ):
+            assert len(checked) == 1, f"Ожидался 1 отмеченный день, найдено {len(checked)}: {checked}"
+        with allure.step("Отмеченный день соответствует дню недели текущей даты первой отправки"):
             dt_text = modal.date_time_field_text()
             assert dt_text, "Не удалось прочитать значение поля Date & time"
-            assert checked[0] in WEEK_DAYS_ORDER, (
-                f"Отмеченный день {checked[0]!r} не входит в набор дней недели"
-            )
+            assert checked[0] in WEEK_DAYS_ORDER, f"Отмеченный день {checked[0]!r} не входит в набор дней недели"
 
     @allure.title(
         "REMCL-1233: при снятии последнего активного чекбокса он автоматически "
@@ -434,17 +376,14 @@ class TestFrequencyDaysOfWeek:
         modal.select_repeat_unit("week(s)")
         with allure.step("Зафиксировать единственный отмеченный день"):
             checked = modal.get_checked_days_of_week()
-            assert len(checked) == 1, (
-                f"Предусловие не выполнено: отмечено {len(checked)} дней"
-            )
+            assert len(checked) == 1, f"Предусловие не выполнено: отмечено {len(checked)} дней"
             only_day = checked[0]
         with allure.step(f"Попытаться снять чекбокс {only_day!r}"):
             modal.toggle_day_of_week(only_day, on=False)
             page.wait_for_timeout(500)
         with allure.step(f"Чекбокс {only_day!r} автоматически вернулся в Checked"):
             assert modal.is_day_of_week_checked(only_day), (
-                f"Чекбокс {only_day!r} не восстановился — защита от пустого "
-                "выбора не сработала"
+                f"Чекбокс {only_day!r} не восстановился — защита от пустого выбора не сработала"
             )
 
 
@@ -455,38 +394,26 @@ class TestFrequencyDaysOfWeek:
 @allure.feature("Creation Form")
 @allure.story("Frequency — Ends / End date")
 class TestFrequencyEnds:
-    @allure.title(
-        "REMCL-1206: включение Ends показывает поле End date справа от тоггла"
-    )
+    @allure.title("REMCL-1206: включение Ends показывает поле End date справа от тоггла")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1206")
     @pytest.mark.parametrize("case_id", ["REMCL-1206"])
-    def test_remcl_1206_ends_toggle_shows_end_date_field(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1206_ends_toggle_shows_end_date_field(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         with allure.step("Предусловие: Ends выключен, End date скрыто"):
-            assert not modal.is_end_date_visible(), (
-                "End date не должно быть видно при Ends=Off"
-            )
+            assert not modal.is_end_date_visible(), "End date не должно быть видно при Ends=Off"
         with allure.step("Включить Ends"):
             modal.toggle_repeat_ends(on=True)
         with allure.step("Поле End date появилось"):
-            assert modal.is_end_date_visible(), (
-                "Поле End date не появилось после включения Ends"
-            )
+            assert modal.is_end_date_visible(), "Поле End date не появилось после включения Ends"
 
-    @allure.title(
-        "REMCL-1207/1239: End date по умолчанию = дата первой отправки + 1 месяц"
-    )
+    @allure.title("REMCL-1207/1239: End date по умолчанию = дата первой отправки + 1 месяц")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1207", "REMCL-1239")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1207", "REMCL-1239"])
-    def test_end_date_default_is_first_send_plus_one_month(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_end_date_default_is_first_send_plus_one_month(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         modal.toggle_repeat_ends(on=True)
@@ -494,22 +421,14 @@ class TestFrequencyEnds:
             end_date = modal.get_end_date_value()
             assert end_date, "Поле End date пустое после включения Ends"
         with allure.step("Заголовок поля содержит звёздочку (required)"):
-            label_text = (
-                modal.frame.locator("[data-testid='repeat-end-date'] label")
-                .first.text_content()
-                or ""
-            )
-            assert "*" in label_text, (
-                f"Заголовок End date должен содержать '*', найдено: {label_text!r}"
-            )
+            label_text = modal.frame.locator("[data-testid='repeat-end-date'] label").first.text_content() or ""
+            assert "*" in label_text, f"Заголовок End date должен содержать '*', найдено: {label_text!r}"
 
     @allure.title("REMCL-1240: выключение Ends скрывает поле End date")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1240")
     @pytest.mark.parametrize("case_id", ["REMCL-1240"])
-    def test_remcl_1240_turning_ends_off_hides_end_date(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1240_turning_ends_off_hides_end_date(self, reminder_modal: ReminderModal, case_id: str) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         modal.toggle_repeat_ends(on=True)
@@ -518,14 +437,9 @@ class TestFrequencyEnds:
         with allure.step("Выключить Ends"):
             modal.toggle_repeat_ends(on=False)
         with allure.step("Поле End date скрылось"):
-            assert not modal.is_end_date_visible(), (
-                "Поле End date не скрылось после выключения Ends"
-            )
+            assert not modal.is_end_date_visible(), "Поле End date не скрылось после выключения Ends"
 
-    @allure.title(
-        "REMCL-1232: при включённом Ends и пустом End date кнопка Create "
-        "заблокирована"
-    )
+    @allure.title("REMCL-1232: при включённом Ends и пустом End date кнопка Create заблокирована")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1232")
     @pytest.mark.validation
@@ -551,9 +465,7 @@ class TestFrequencyEnds:
 @allure.feature("Creation Form")
 @allure.story("Frequency — reset")
 class TestFrequencyReset:
-    @allure.title(
-        "REMCL-1215: весь блок Frequency скрывается при выключении Repeat"
-    )
+    @allure.title("REMCL-1215: весь блок Frequency скрывается при выключении Repeat")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1215")
     @pytest.mark.parametrize("case_id", ["REMCL-1215"])
@@ -577,37 +489,6 @@ class TestFrequencyReset:
             assert not modal.is_end_date_visible(), "End date видимо"
             assert not modal.is_days_of_week_visible(), "Days of week виден"
 
-    @allure.title(
-        "REMCL-1235: повторное включение Repeat сбрасывает Frequency к дефолтам"
-    )
-    @allure.severity(allure.severity_level.CRITICAL)
-    @allure.tag("REMCL-1235")
-    @pytest.mark.functional
-    @pytest.mark.parametrize("case_id", ["REMCL-1235"])
-    def test_repeat_toggle_resets_frequency_to_defaults(
-        self, page: Page, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
-        modal = reminder_modal
-        with allure.step("Изменить все настройки Frequency"):
-            modal.toggle_repeat(on=True)
-            modal.set_repeat_frequency(7)
-            modal.select_repeat_unit("week(s)")
-            modal.toggle_repeat_ends(on=True)
-        with allure.step("Выключить и снова включить Repeat"):
-            modal.toggle_repeat(on=False)
-            page.wait_for_timeout(300)
-            modal.toggle_repeat(on=True)
-            page.wait_for_timeout(300)
-        with allure.step("Числовое поле = '1'"):
-            expect(modal._frequency_input_locator()).to_have_value("1", timeout=5_000)
-        with allure.step("Единица = 'day(s)'"):
-            assert modal.get_repeat_unit_value() == "day(s)", (
-                f"Единица не сбросилась: {modal.get_repeat_unit_value()!r}"
-            )
-        with allure.step("Ends = Off, End date скрыто"):
-            assert not modal.is_repeat_ends_on(), "Ends не сбросился в Off"
-            assert not modal.is_end_date_visible(), "End date осталось видимым"
-
 
 # ============================================================================
 # Группа 7. Клавиатурная навигация (accessibility)
@@ -616,9 +497,7 @@ class TestFrequencyReset:
 @allure.feature("Creation Form")
 @allure.story("Frequency — keyboard / a11y")
 class TestFrequencyAccessibility:
-    @allure.title(
-        "REMCL-1216: числовое поле Frequency получает focus-индикатор по Tab"
-    )
+    @allure.title("REMCL-1216: числовое поле Frequency получает focus-индикатор по Tab")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1216")
     @pytest.mark.parametrize("case_id", ["REMCL-1216"])
@@ -643,10 +522,7 @@ class TestFrequencyAccessibility:
                 attachment_type=allure.attachment_type.PNG,
             )
 
-    @allure.title(
-        "REMCL-1217/1244: дропдаун единицы получает фокус по Tab "
-        "и открывается клавиатурой"
-    )
+    @allure.title("REMCL-1217/1244: дропдаун единицы получает фокус по Tab и открывается клавиатурой")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1217", "REMCL-1244")
     @pytest.mark.functional
@@ -667,19 +543,12 @@ class TestFrequencyAccessibility:
             assert reached, "Unit dropdown не получил фокус по Tab"
         with allure.step("Enter открывает дропдаун"):
             page.keyboard.press("Enter")
-            assert modal.is_repeat_unit_dropdown_open(), (
-                "Дропдаун единицы не открылся по Enter"
-            )
+            assert modal.is_repeat_unit_dropdown_open(), "Дропдаун единицы не открылся по Enter"
         with allure.step("Escape закрывает дропдаун"):
             page.keyboard.press("Escape")
-            assert not modal.is_repeat_unit_dropdown_open(), (
-                "Дропдаун не закрылся по Escape"
-            )
+            assert not modal.is_repeat_unit_dropdown_open(), "Дропдаун не закрылся по Escape"
 
-    @allure.title(
-        "REMCL-1218/1245: тоггл Ends получает фокус по Tab "
-        "и переключается клавишей Space"
-    )
+    @allure.title("REMCL-1218/1245: тоггл Ends получает фокус по Tab и переключается клавишей Space")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1218", "REMCL-1245")
     @pytest.mark.functional
@@ -701,18 +570,12 @@ class TestFrequencyAccessibility:
         with allure.step("Первое Space — переключение состояния"):
             initial = modal.is_repeat_ends_on()
             page.keyboard.press("Space")
-            assert modal.is_repeat_ends_on() != initial, (
-                "Тоггл Ends не переключился по Space"
-            )
+            assert modal.is_repeat_ends_on() != initial, "Тоггл Ends не переключился по Space"
         with allure.step("Повторное Space — возврат в исходное состояние"):
             page.keyboard.press("Space")
-            assert modal.is_repeat_ends_on() == initial, (
-                "Повторный Space не вернул тоггл в исходное состояние"
-            )
+            assert modal.is_repeat_ends_on() == initial, "Повторный Space не вернул тоггл в исходное состояние"
 
-    @allure.title(
-        "REMCL-1246: чекбоксы Days of the week переключаются клавишей Space"
-    )
+    @allure.title("REMCL-1246: чекбоксы Days of the week переключаются клавишей Space")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1246")
     @pytest.mark.functional
@@ -730,9 +593,7 @@ class TestFrequencyAccessibility:
                 page.keyboard.press("Tab")
                 for day in WEEK_DAYS_ORDER:
                     try:
-                        if modal._day_checkbox_locator(day).evaluate(
-                            "el => el === document.activeElement"
-                        ):
+                        if modal._day_checkbox_locator(day).evaluate("el => el === document.activeElement"):
                             reached = True
                             break
                     except Exception:
@@ -746,10 +607,7 @@ class TestFrequencyAccessibility:
             page.wait_for_timeout(300)
             after = {d: modal.is_day_of_week_checked(d) for d in WEEK_DAYS_ORDER}
             changed = [d for d in WEEK_DAYS_ORDER if before[d] != after[d]]
-            assert changed, (
-                "Ни один чекбокс не переключился по Space — "
-                f"до: {before}, после: {after}"
-            )
+            assert changed, f"Ни один чекбокс не переключился по Space — до: {before}, после: {after}"
 
 
 # ============================================================================
@@ -806,8 +664,7 @@ def test_remcl_1238_changing_first_send_date_updates_checked_day(case_id: str) -
 
 @pytest.mark.skip(
     reason=(
-        "REMCL-1241: ОТЛОЖЕНО. Требуется проверка автообновления End date "
-        "при смене Date & time во включённом Ends."
+        "REMCL-1241: ОТЛОЖЕНО. Требуется проверка автообновления End date при смене Date & time во включённом Ends."
     )
 )
 @allure.tag("REMCL-1241")

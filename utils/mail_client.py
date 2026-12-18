@@ -213,9 +213,7 @@ class MailClient:
                 self._settings.mail_imap_login,
                 self._settings.mail_imap_password.get_secret_value(),
             ) as mailbox:
-                for msg in mailbox.fetch(
-                    AND(date_gte=since_date), mark_seen=False, reverse=True
-                ):
+                for msg in mailbox.fetch(AND(date_gte=since_date), mark_seen=False, reverse=True):
                     body = msg.text or msg.html or ""
                     if contains not in (msg.subject or "") and contains not in body:
                         continue
@@ -249,9 +247,7 @@ class MailClient:
 
         return found
 
-    def list_recent_subjects(
-        self, since: datetime, limit: int = 10, folder: str | None = None
-    ) -> list[str]:
+    def list_recent_subjects(self, since: datetime, limit: int = 10, folder: str | None = None) -> list[str]:
         """
         ДОБАВЛЕНО (2026-11-19): диагностика для wait_for_email — RAW
         (без content-фильтра по `contains`) список msg.subject писем,
@@ -294,9 +290,7 @@ class MailClient:
                 self._settings.mail_imap_password.get_secret_value(),
                 initial_folder=folder or "INBOX",
             ) as mailbox:
-                for msg in mailbox.fetch(
-                    AND(date_gte=since_date), mark_seen=False, reverse=True
-                ):
+                for msg in mailbox.fetch(AND(date_gte=since_date), mark_seen=False, reverse=True):
                     msg_date = msg.date
                     if msg_date.tzinfo is None:
                         msg_date = msg_date.replace(tzinfo=UTC)
@@ -307,16 +301,13 @@ class MailClient:
                         break
         except _TRANSIENT_IMAP_ERRORS as exc:
             logger.warning(
-                "MailClient: не удалось получить диагностический список "
-                "тем писем для сообщения об ошибке: %s",
+                "MailClient: не удалось получить диагностический список тем писем для сообщения об ошибке: %s",
                 exc,
             )
 
         return subjects
 
-    def debug_snapshot(
-        self, latest_limit: int = 5, folder: str | None = None
-    ) -> MailboxSnapshot:
+    def debug_snapshot(self, latest_limit: int = 5, folder: str | None = None) -> MailboxSnapshot:
         """
         ДОБАВЛЕНО (2026-11-19): диагностический снимок ящика ОДНИМ
         запросом, БЕЗ какого-либо фильтра по дате/тексту — текущая папка,
@@ -398,9 +389,7 @@ class MailClient:
             )
             return MailboxSnapshot(folder=None, total_messages=None, latest=[])
 
-        return MailboxSnapshot(
-            folder=result_folder, total_messages=total_messages, latest=latest
-        )
+        return MailboxSnapshot(folder=result_folder, total_messages=total_messages, latest=latest)
 
     def list_folders(self, limit: int = 20) -> list[tuple[str, int | None]]:
         """
@@ -435,9 +424,7 @@ class MailClient:
                 for folder_info in mailbox.folder.list()[:limit]:
                     count: int | None = None
                     try:
-                        status = mailbox.folder.status(
-                            folder_info.name, options=["MESSAGES"]
-                        )
+                        status = mailbox.folder.status(folder_info.name, options=["MESSAGES"])
                         count = status.get("MESSAGES")
                     except _TRANSIENT_IMAP_ERRORS:
                         count = None
@@ -488,14 +475,8 @@ class MailClient:
         сильнее MAIL_WAIT_TIMEOUT_S), то ли оно есть, но с другим текстом
         (видно будет, чем именно).
         """
-        timeout = (
-            timeout_s if timeout_s is not None else self._settings.mail_wait_timeout_s
-        )
-        interval = (
-            poll_interval_s
-            if poll_interval_s is not None
-            else self._settings.mail_poll_interval_s
-        )
+        timeout = timeout_s if timeout_s is not None else self._settings.mail_wait_timeout_s
+        interval = poll_interval_s if poll_interval_s is not None else self._settings.mail_poll_interval_s
 
         deadline = time.monotonic() + timeout
         attempts = 0
@@ -555,9 +536,7 @@ class MailClient:
         """
         return len(self._search(contains, since))
 
-    def assert_no_email(
-        self, contains: str, since: datetime, wait_s: int | None = None
-    ) -> None:
+    def assert_no_email(self, contains: str, since: datetime, wait_s: int | None = None) -> None:
         """
         Для НЕГАТИВНЫХ кейсов ("письмо НЕ должно прийти"). Ждёт `wait_s`
         секунд (по умолчанию удвоенный mail_poll_interval_s — короткая
@@ -569,6 +548,5 @@ class MailClient:
         time.sleep(wait)
         matches = self._search(contains, since)
         assert not matches, (
-            f"Письмо, содержащее {contains!r}, пришло, хотя по кейсу не "
-            f"должно было: {[m.subject for m in matches]!r}"
+            f"Письмо, содержащее {contains!r}, пришло, хотя по кейсу не должно было: {[m.subject for m in matches]!r}"
         )

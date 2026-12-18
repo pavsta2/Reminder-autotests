@@ -34,6 +34,7 @@ cancel.py).
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 from __future__ import annotations
 
 import re
@@ -75,18 +76,14 @@ REQUIRED_TOOLBAR_BUTTONS = (
 
 
 def _unique_suffix(tag: str) -> str:
-    return (
-        f"[autotest-{tag} {datetime.now(UTC).isoformat(timespec='seconds')}]"
-    )
+    return f"[autotest-{tag} {datetime.now(UTC).isoformat(timespec='seconds')}]"
 
 
 @pytest.fixture
 def message_modal(issue_page: IssuePage, issue_key: str) -> Iterator[ReminderModal]:
     """Открывает задачу и модалку "New reminder"; в teardown закрывает Cancel."""
     issue_page.open(issue_key)
-    assert (
-        issue_page.has_reminder_section()
-    ), "Секция Reminder не найдена на странице задачи"
+    assert issue_page.has_reminder_section(), "Секция Reminder не найдена на странице задачи"
     issue_page.reminder_panel.expand()
     modal = issue_page.reminder_panel.open_create_modal()
     yield modal
@@ -113,16 +110,14 @@ def js_dialogs(page: Page) -> list[str]:
     return messages
 
 
-def _save_and_check_in_panel(
-    issue_page: IssuePage, modal: ReminderModal, expected_text: str
-) -> None:
+def _save_and_check_in_panel(issue_page: IssuePage, modal: ReminderModal, expected_text: str) -> None:
     """Общий хвост "сохранить и найти текст в секции Reminder"."""
     with allure.step("Нажать Create"):
         modal.submit()
     with allure.step("Проверить, что ремайндер с этим текстом есть в секции Reminder"):
-        assert issue_page.reminder_panel.has_reminder_with_text(
-            expected_text
-        ), f"Ремайндер с текстом {expected_text!r} не найден в секции Reminder"
+        assert issue_page.reminder_panel.has_reminder_with_text(expected_text), (
+            f"Ремайндер с текстом {expected_text!r} не найден в секции Reminder"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -137,9 +132,7 @@ def _save_and_check_in_panel(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1255"])
-def test_remcl_1255_message_field_has_label(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1255_message_field_has_label(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1255."""
     message = message_modal.message
     with allure.step("Лейбл 'Message' виден над полем"):
@@ -158,9 +151,7 @@ def test_remcl_1255_message_field_has_label(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1256"])
-def test_remcl_1256_message_field_is_wysiwyg_editor(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1256_message_field_is_wysiwyg_editor(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1256."""
     editor = message_modal.message.editor_locator()
     with allure.step("Поле — редактируемый rich-text (contenteditable) textbox"):
@@ -181,17 +172,13 @@ def test_remcl_1256_message_field_is_wysiwyg_editor(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1257", "REMCL-1030"])
-def test_message_placeholder_shown_in_empty_field(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_message_placeholder_shown_in_empty_field(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1257 (+ REMCL-1030 — дубль)."""
     message = message_modal.message
     with allure.step("Поле пустое (Quill-класс ql-blank — placeholder виден)"):
         assert message.is_blank(), "Поле Message не пустое при открытии формы"
     with allure.step(f"Текст placeholder = {EXPECTED_PLACEHOLDER!r}"):
-        expect(message.editor_locator()).to_have_attribute(
-            "data-placeholder", EXPECTED_PLACEHOLDER
-        )
+        expect(message.editor_locator()).to_have_attribute("data-placeholder", EXPECTED_PLACEHOLDER)
 
 
 @allure.title("REMCL-1264: Placeholder скрывается после ввода текста")
@@ -203,9 +190,7 @@ def test_message_placeholder_shown_in_empty_field(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1264"])
-def test_remcl_1264_message_placeholder_hidden_after_input(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1264_message_placeholder_hidden_after_input(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1264."""
     message = message_modal.message
     editor = message.editor_locator()
@@ -228,9 +213,7 @@ def test_remcl_1264_message_placeholder_hidden_after_input(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1258"])
-def test_remcl_1258_message_toolbar_is_above_input(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1258_message_toolbar_is_above_input(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1258."""
     message = message_modal.message
     with allure.step("Toolbar виден"):
@@ -238,9 +221,9 @@ def test_remcl_1258_message_toolbar_is_above_input(
     with allure.step("Нижний край toolbar не ниже верхнего края области ввода"):
         toolbar, container = message.toolbar_box(), message.container_box()
         assert toolbar and container, "Не удалось получить размеры toolbar/поля"
-        assert (
-            toolbar["y"] + toolbar["height"] <= container["y"] + 1
-        ), f"Toolbar не над полем ввода: toolbar={toolbar}, field={container}"
+        assert toolbar["y"] + toolbar["height"] <= container["y"] + 1, (
+            f"Toolbar не над полем ввода: toolbar={toolbar}, field={container}"
+        )
 
 
 @allure.title("REMCL-1259: Кнопки форматирования отображаются в toolbar")
@@ -252,17 +235,11 @@ def test_remcl_1258_message_toolbar_is_above_input(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1259"])
-def test_remcl_1259_message_toolbar_has_formatting_buttons(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1259_message_toolbar_has_formatting_buttons(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1259."""
     message = message_modal.message
     with allure.step(f"В toolbar видны кнопки: {', '.join(REQUIRED_TOOLBAR_BUTTONS)}"):
-        missing = [
-            name
-            for name in REQUIRED_TOOLBAR_BUTTONS
-            if not message.format_button(name).is_visible()
-        ]
+        missing = [name for name in REQUIRED_TOOLBAR_BUTTONS if not message.format_button(name).is_visible()]
         assert not missing, f"В toolbar не видны кнопки: {missing}"
 
 
@@ -275,9 +252,7 @@ def test_remcl_1259_message_toolbar_has_formatting_buttons(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1261"])
-def test_remcl_1261_message_field_reachable_by_tab(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1261_message_field_reachable_by_tab(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1261 — ЧАСТИЧНО ПОКРЫТ."""
     message = message_modal.message
     with allure.step("Поставить фокус в поле Recipients (выше Message)"):
@@ -308,9 +283,7 @@ def test_remcl_1261_message_field_reachable_by_tab(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1263"])
-def test_message_field_stays_inside_modal(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_message_field_stays_inside_modal(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1263."""
     _MESSAGE_MODAL_CASES = {
         "REMCL-1263": [
@@ -329,9 +302,10 @@ def test_message_field_stays_inside_modal(
             assert field["x"] >= dialog["x"] - 1 and (
                 field["x"] + field["width"] <= dialog["x"] + dialog["width"] + 1
             ), f"Поле выходит за модалку по ширине: field={field}, dialog={dialog}"
-            assert (
-                not message.has_horizontal_overflow()
-            ), "Текст выходит за видимую ширину поля (горизонтальное переполнение)"
+            assert not message.has_horizontal_overflow(), (
+                "Текст выходит за видимую ширину поля (горизонтальное переполнение)"
+            )
+
 
 # ---------------------------------------------------------------------------
 # Ввод / граничные значения
@@ -346,9 +320,7 @@ def test_message_field_stays_inside_modal(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1031"])
-def test_remcl_1031_message_field_grows_in_height_with_input(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1031_message_field_grows_in_height_with_input(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1031, первая часть."""
     message = message_modal.message
     height_before = message.container_height()
@@ -356,14 +328,10 @@ def test_remcl_1031_message_field_grows_in_height_with_input(
         message.fill(("lorem ipsum dolor " * 20)[:MAX_MESSAGE_LENGTH])
     with allure.step("Высота поля увеличилась"):
         height_after = message.container_height()
-        assert (
-            height_after > height_before
-        ), f"Высота поля не изменилась: до={height_before}, после={height_after}"
+        assert height_after > height_before, f"Высота поля не изменилась: до={height_before}, после={height_after}"
 
 
-@allure.title(
-    "REMCL-1031: При вводе более 255 символов появляется ошибка и Create disabled"
-)
+@allure.title("REMCL-1031: При вводе более 255 символов появляется ошибка и Create disabled")
 @allure.severity(allure.severity_level.CRITICAL)
 @allure.label("feature", "Reminder creation form")
 @allure.label("story", "Message")
@@ -383,20 +351,12 @@ def test_remcl_1031_message_beyond_max_length_shows_error_and_disables_create(
         message.type_text(text)
     with allure.step("В поле все введённые символы (ввод не блокируется)"):
         actual = message.text()
-        assert len(actual) == len(text), (
-            f"Длина текста в поле {len(actual)}, ожидалось {len(text)}"
-        )
+        assert len(actual) == len(text), f"Длина текста в поле {len(actual)}, ожидалось {len(text)}"
         assert actual == text
-    with allure.step(
-        "Под полем появилось сообщение 'Message must not exceed 255 characters'"
-    ):
-        assert message_modal.is_message_length_error_visible(), (
-            "Ошибка о превышении лимита Message не появилась"
-        )
+    with allure.step("Под полем появилось сообщение 'Message must not exceed 255 characters'"):
+        assert message_modal.is_message_length_error_visible(), "Ошибка о превышении лимита Message не появилась"
     with allure.step("Кнопка Create деактивирована"):
-        assert not message_modal.is_create_enabled(), (
-            "Кнопка Create должна быть disabled при превышении лимита Message"
-        )
+        assert not message_modal.is_create_enabled(), "Кнопка Create должна быть disabled при превышении лимита Message"
 
 
 @allure.title("REMCL-1269: Поле Message принимает ровно 255 символов")
@@ -499,17 +459,14 @@ def test_remcl_1273_message_html_and_script_are_not_executed(
         message.fill(text)
     with allure.step("В редакторе это обычный текст, а не разметка"):
         assert message.text() == text
-        assert (
-            message.count_elements(injected) == 0
-        ), f"В редакторе появились элементы из введённого HTML: {message.html()!r}"
+        assert message.count_elements(injected) == 0, (
+            f"В редакторе появились элементы из введённого HTML: {message.html()!r}"
+        )
     _save_and_check_in_panel(issue_page, message_modal, text)
     with allure.step("В секции Reminder нет внедрённых элементов, alert не всплыл"):
-        assert (
-            issue_page.reminder_panel.count_elements(
-                "img[src='x'], a[href^='javascript']"
-            )
-            == 0
-        ), "Введённый HTML отрендерился в секции Reminder как разметка"
+        assert issue_page.reminder_panel.count_elements("img[src='x'], a[href^='javascript']") == 0, (
+            "Введённый HTML отрендерился в секции Reminder как разметка"
+        )
         assert not js_dialogs, f"Всплыли JS-диалоги: {js_dialogs}"
 
 
@@ -523,6 +480,7 @@ _FORMAT_CASES = {
     "REMCL-1279": "strike",
 }
 
+
 @allure.severity(allure.severity_level.NORMAL)
 @allure.label("feature", "Reminder creation form")
 @allure.label("story", "Message")
@@ -531,15 +489,11 @@ _FORMAT_CASES = {
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", list(_FORMAT_CASES.keys()))
-def test_message_inline_format_applies_to_selection(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_message_inline_format_applies_to_selection(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1276/1277/1278/1279."""
     fmt = _FORMAT_CASES[case_id]
     allure.dynamic.tag(case_id)
-    allure.dynamic.title(
-        f"Форматирование {fmt} применяется к выделенному тексту Message"
-    )
+    allure.dynamic.title(f"Форматирование {fmt} применяется к выделенному тексту Message")
     message = message_modal.message
     with allure.step("Ввести 'Hello world' и выделить 'world'"):
         message.fill("Hello world")
@@ -549,12 +503,12 @@ def test_message_inline_format_applies_to_selection(
     with allure.step("Отформатирован только выделенный фрагмент"):
         fragments = message.fragments_with_format(fmt)  # type: ignore[arg-type]
         assert fragments == ["world"], (
-            f"Ожидался один фрагмент 'world' с форматом {fmt}, найдено {fragments};  "
-            f"HTML: {message.html()!r}"
+            f"Ожидался один фрагмент 'world' с форматом {fmt}, найдено {fragments};  HTML: {message.html()!r}"
         )
         assert message.text() == "Hello world"
     with allure.step("Кнопка формата активна"):
         assert message.is_format_active(fmt), f"Кнопка {fmt} не подсвечена (ql-active)"  # type: ignore[arg-type]
+
 
 _LIST_FORMAT_CASES = {
     "REMCL-1280": ("bullet_list", "bullet"),
@@ -570,9 +524,7 @@ _LIST_FORMAT_CASES = {
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", list(_LIST_FORMAT_CASES.keys()))
-def test_message_list_formatting(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_message_list_formatting(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1280/1281 — ЧАСТИЧНО ПОКРЫТЫ."""
     button, kind = _LIST_FORMAT_CASES[case_id]
     allure.dynamic.tag(case_id)
@@ -584,9 +536,9 @@ def test_message_list_formatting(
         message.apply_format(button)  # type: ignore[arg-type]
     with allure.step("Текст стал пунктом списка нужного типа"):
         items = message.list_items()
-        assert items == [
-            {"text": "First item", "kind": kind}
-        ], f"Ожидался один пункт {kind}-списка, получено {items}; HTML: {message.html()!r}"
+        assert items == [{"text": "First item", "kind": kind}], (
+            f"Ожидался один пункт {kind}-списка, получено {items}; HTML: {message.html()!r}"
+        )
         assert message.is_format_active(button)  # type: ignore[arg-type]
 
 
@@ -600,9 +552,7 @@ def test_message_list_formatting(
 @pytest.mark.issue_panel
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1282"])
-def test_remcl_1282_message_link_is_added(
-    message_modal: ReminderModal, case_id: str
-) -> None:
+def test_remcl_1282_message_link_is_added(message_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1282."""
     url = "https://example.com/reminder-autotest"
     message = message_modal.message
@@ -613,9 +563,9 @@ def test_remcl_1282_message_link_is_added(
         message.add_link_to_selection(url)
     with allure.step("Текст стал ссылкой с нужным href"):
         links = message.links()
-        assert links == [
-            {"text": "Open site", "href": url}
-        ], f"Ожидалась одна ссылка, получено {links}; HTML: {message.html()!r}"
+        assert links == [{"text": "Open site", "href": url}], (
+            f"Ожидалась одна ссылка, получено {links}; HTML: {message.html()!r}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -648,9 +598,7 @@ def test_remcl_1283_message_text_delivered_to_recipient(
         message_modal.clear_all()
         message_modal.search(recipient)
         message_modal.wait_for_search_to_settle()
-        expect(message_modal.option_in_users_section(recipient)).to_be_visible(
-            timeout=10_000
-        )
+        expect(message_modal.option_in_users_section(recipient)).to_be_visible(timeout=10_000)
         message_modal.select_in_users_section(recipient)
     with allure.step(f"Ввести уникальный текст Message: {text!r}"):
         message_modal.fill_message(text)
@@ -665,11 +613,7 @@ def test_remcl_1283_message_text_delivered_to_recipient(
         email = mail_client.wait_for_email(
             text,
             since=since,
-            timeout_s=int(
-                seconds_until_target
-                + settings.mail_wait_timeout_s
-                + PLUGIN_SCHEDULE_POLL_BUFFER_S
-            ),
+            timeout_s=int(seconds_until_target + settings.mail_wait_timeout_s + PLUGIN_SCHEDULE_POLL_BUFFER_S),
         )
         allure.attach(
             f"from={email.from_!r}\ndate={email.date.isoformat()}\nsubject={email.subject!r}",

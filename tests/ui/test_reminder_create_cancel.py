@@ -8,12 +8,16 @@ reminder") — в отличие от tests/ui/test_reminder_recipients.py, зд
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 from __future__ import annotations
+
 from collections.abc import Iterator
 from datetime import datetime, timezone
+
 import allure
 import pytest
 from faker import Faker
+
 from pages.components.reminder_modal import ReminderModal
 from pages.issue_page import IssuePage
 
@@ -24,9 +28,7 @@ _faker = Faker()
 def reminder_modal(issue_page: IssuePage, issue_key: str) -> Iterator[ReminderModal]:
     """Открывает задачу и модалку "New reminder", отдаёт готовый ReminderModal."""
     issue_page.open(issue_key)
-    assert (
-        issue_page.has_reminder_section()
-    ), "Секция Reminder не найдена на странице задачи"
+    assert issue_page.has_reminder_section(), "Секция Reminder не найдена на странице задачи"
     issue_page.reminder_panel.expand()
     modal = issue_page.reminder_panel.open_create_modal()
     yield modal
@@ -104,9 +106,7 @@ def test_remcl_1037_escape_key_closes_form_without_creating_reminder(
 @pytest.mark.creation_form
 @pytest.mark.message
 @pytest.mark.parametrize("case_id", ["REMCL-1038", "REMCL-1275"])
-def test_create_button_saves_reminder(
-    issue_page: IssuePage, issue_key: str, case_id: str
-) -> None:
+def test_create_button_saves_reminder(issue_page: IssuePage, issue_key: str, case_id: str) -> None:
     """
     REMCL-1038 (вариант "кнопка Create"): кнопка Create сохраняет ремайндер.
     REMCL-1275 — дубль по смыслу, второй тег.
@@ -121,9 +121,7 @@ def test_create_button_saves_reminder(
     )
     with allure.step("Открыть задачу и форму создания ремайндера"):
         issue_page.open(issue_key)
-        assert (
-            issue_page.has_reminder_section()
-        ), "Секция Reminder не найдена на странице задачи"
+        assert issue_page.has_reminder_section(), "Секция Reminder не найдена на странице задачи"
         issue_page.reminder_panel.expand()
         modal = issue_page.reminder_panel.open_create_modal()
         assert modal.is_open(), "Предусловие не выполнено: модалка не открыта"
@@ -132,12 +130,8 @@ def test_create_button_saves_reminder(
     with allure.step("Нажать Create"):
         modal.submit()
     with allure.step("Проверить, что окно создания ремайндера закрылось"):
-        assert modal.is_closed(), (
-            "Модалка не закрылась после нажатия Create"
+        assert modal.is_closed(), "Модалка не закрылась после нажатия Create"
+    with allure.step("Проверить, что ремайндер с этим текстом появился в секции Reminder"):
+        assert issue_page.reminder_panel.has_reminder_with_text(unique_message), (
+            "Созданный ремайндер не найден в секции Reminder на странице задачи"
         )
-    with allure.step(
-        "Проверить, что ремайндер с этим текстом появился в секции Reminder"
-    ):
-        assert issue_page.reminder_panel.has_reminder_with_text(
-            unique_message
-        ), "Созданный ремайндер не найден в секции Reminder на странице задачи"

@@ -2,13 +2,19 @@
 Общие фикстуры фреймворка: конфигурация, переиспользование сессии браузера
 (storage_state) и вложения в Allure при падении теста.
 """
+
 from __future__ import annotations
+
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
+
 import allure
 import pytest
 from playwright.sync_api import Browser, Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 from config.settings import Settings, get_settings
 from pages.components.reminder_modal import ReminderModal
 from pages.components.reminder_panel import Environment
@@ -38,7 +44,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
      pytest_addoption): `pytest --app-env=stg` и дефолт без флага оба
      отработали корректно, а `--app-env=bogus` корректно упал с ошибкой
      argparse "invalid choice".
-     """
+    """
     parser.addoption(
         "--app-env",
         action="store",
@@ -120,9 +126,7 @@ def issue_key(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture(scope="session")
-def browser_type_launch_args(
-    browser_type_launch_args: dict, settings: Settings
-) -> dict:
+def browser_type_launch_args(browser_type_launch_args: dict, settings: Settings) -> dict:
     """
     Если playwright install не может поставить бандлованный браузер под
     текущую ОС (например "Playwright does not support chromium on mac12" на
@@ -136,38 +140,38 @@ def browser_type_launch_args(
     return args
 
 
-def _storage_state_is_valid(
-    browser: Browser, storage_state_path: Path, *, target_url: str
-) -> bool:
+def _storage_state_is_valid(browser: Browser, storage_state_path: Path, *, target_url: str) -> bool:
     """
-    Открывает `target_url` в отдельном одноразовом контексте с указанным
-    storage_state (если файл существует) и проверяет, что Jira не
-    редиректнула на логин (id.atlassian.com). Используется только для
-    sanity-проверки перед прогоном — поэтому навигация здесь намеренно
-    упрощена, без retry из BasePage.goto на транзиентные сбои Atlassian CDN.
-    Обобщённая версия (параметризована storage_state_path/target_url, а не
-     жёстко привязана к settings.storage_state_path/settings.my_reminders_url
-     обычного пользователя) — чтобы её же переиспользовать для ВТОРОГО
-     тестового аккаунта (см. _ensured_without_group_reminder_permission_
-     storage_state ниже), без копипасты (см. правило DRY в Project
-     Instructions).
-     """
+    Проверяет валидность storage_state, открывая target_url и ожидая
+    завершения всех редиректов. Использует wait_for_url() с таймаутом,
+    чтобы гарантированно дождаться редиректа на id.atlassian.com (если
+    сессия протухла) или подтверждения, что мы остались на целевом URL.
+    """
     if not storage_state_path.exists():
         return False
     context = browser.new_context(storage_state=str(storage_state_path))
     try:
         page = context.new_page()
         page.goto(target_url, wait_until="domcontentloaded", timeout=20_000)
-        return "id.atlassian.com" not in page.url
+        # Ждём 3 секунды — достаточно для JavaScript-редиректа на логин.
+        # Если за это время URL не изменился на id.atlassian.com — сессия валидна.
+        try:
+            page.wait_for_url(
+                re.compile(r"id\.atlassian\.com"),
+                timeout=3_000,
+            )
+            # Если wait_for_url завершился успешно — значит, редирект на логин произошёл
+            return False
+        except PlaywrightTimeoutError:
+            # Таймаут означает, что редиректа на логин НЕ произошло — сессия валидна
+            return "id.atlassian.com" not in page.url
     finally:
         context.close()
 
 
 def _session_is_valid(browser: Browser, settings: Settings) -> bool:
     """Sanity-проверка сессии ОБЫЧНОГО тестового пользователя (см. выше)."""
-    return _storage_state_is_valid(
-        browser, settings.storage_state_path, target_url=settings.my_reminders_url
-    )
+    return _storage_state_is_valid(browser, settings.storage_state_path, target_url=settings.my_reminders_url)
 
 
 @pytest.fixture(scope="session")
@@ -197,7 +201,7 @@ def _ensured_storage_state(browser: Browser, settings: Settings) -> Path:
      Если это нежелательно (например, не хочется, чтобы pytest незаметно
      открывал живой логин) — выставьте SKIP_AUTO_LOGIN=1, тогда при протухшей
      сессии будет фейл с инструкцией вместо автологина.
-     """
+    """
     if _session_is_valid(browser, settings):
         return settings.storage_state_path
     if os.environ.get("SKIP_AUTO_LOGIN"):
@@ -219,9 +223,7 @@ def _ensured_storage_state(browser: Browser, settings: Settings) -> Path:
 
 
 @pytest.fixture(scope="session")
-def browser_context_args(
-    browser_context_args: dict, settings: Settings, _ensured_storage_state: Path
-) -> dict:
+def browser_context_args(browser_context_args: dict, settings: Settings, _ensured_storage_state: Path) -> dict:
     """
     Расширяем стандартные аргументы контекста pytest-playwright:
     - переиспользуем (и при необходимости автоматически регенерируем —
@@ -270,9 +272,7 @@ def fresh_page(browser: Browser, browser_context_args: dict) -> Iterator[Page]:
 
 
 @pytest.fixture(scope="session")
-def _ensured_without_group_reminder_permission_storage_state(
-    browser: Browser, settings: Settings
-) -> Path | None:
+def _ensured_without_group_reminder_permission_storage_state(browser: Browser, settings: Settings) -> Path | None:
     """
     Аналог _ensured_storage_state (см. выше), но для ВТОРОГО тестового
     аккаунта — пользователя без права на групповые ремайндеры.
@@ -291,7 +291,7 @@ def _ensured_without_group_reminder_permission_storage_state(
      (сам факт настройки этих переменных в .env — осознанное решение
      завести этот тест, а не случайность, в отличие от основной сессии,
      которая нужна почти всем тестам).
-     """
+    """
     if not settings.has_user_without_group_reminder_permission_credentials():
         return None
     state_path = settings.without_group_reminder_permission_storage_state_path
@@ -302,9 +302,7 @@ def _ensured_without_group_reminder_permission_storage_state(
         settings,
         browser=browser,
         email=settings.jira_user_without_group_reminder_permission_email,
-        password=(
-            settings.jira_user_without_group_reminder_permission_password.get_secret_value()
-        ),
+        password=(settings.jira_user_without_group_reminder_permission_password.get_secret_value()),
         storage_state_path=state_path,
         account_label="пользователя без права на групповые ремайндеры",
     )
@@ -343,7 +341,7 @@ def user_without_group_reminder_permission_page(
      смыслу "независимая сессия". Поэтому локаль/часовой пояс здесь
      продублированы (те же значения, что и в browser_context_args) явно,
      а не унаследованы.
-     """
+    """
     if _ensured_without_group_reminder_permission_storage_state is None:
         pytest.skip(
             "JIRA_USER_WITHOUT_GROUP_REMINDER_PERMISSION_EMAIL/_PASSWORD не "
@@ -418,7 +416,7 @@ def _get_page_even_if_setup_failed(item) -> Page | None:
      просто ещё не попавшая в funcargs. Используется приватный API pytest,
      но именно так эту задачу решают сами авторы pytest-playwright/allure-
      pytest в похожих плагинах; альтернативы через публичный API нет.
-     """
+    """
     page = item.funcargs.get("page")
     if page is not None:
         return page
@@ -454,7 +452,7 @@ def pytest_runtest_makereport(item, call):
      внутри open_create_modal/wait_until_ready, не дойдя до теста) сначала
      всё равно оставалось без скриншота — см. _get_page_even_if_setup_failed
      выше за объяснением и проверкой.
-     """
+    """
     outcome = yield
     report = outcome.get_result()
     setattr(item, f"rep_{report.when}", report)
@@ -496,6 +494,13 @@ def reminder_modal(issue_page: IssuePage, issue_key: str) -> ReminderModal:
     """
     # Открываем страницу задачи и закрываем онбординг-оверлеи, если есть
     issue_page.open(issue_key)
+    # Диагностика: если мы на странице логина — storage_state протух
+    if "id.atlassian.com" in issue_page.page.url:
+        raise RuntimeError(
+            "Браузер попал на страницу авторизации (id.atlassian.com). "
+            "Storage state протух или не используется. "
+            "Запусти: python -m scripts.generate_storage_state"
+        )
     # Разворачиваем секцию, если она свёрнута (обычно уже развёрнута,
     # но на всякий случай — см. докстринг ReminderPanel про
     # aria-expanded="true" по умолчанию)

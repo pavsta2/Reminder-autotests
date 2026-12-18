@@ -3,6 +3,7 @@ BasePage — общая база для всех Page Object.
 Содержит только технические обёртки (waits, клики, чтение текста, скриншоты).
 Никаких assert здесь быть не должно — ассерты делаются в тестах.
 """
+
 from __future__ import annotations
 
 import re
@@ -103,9 +104,7 @@ class BasePage:
 
     def _has_script_load_error(self, timeout_ms: int = 1_500) -> bool:
         try:
-            self.page.get_by_text(_SCRIPT_LOAD_ERROR_RE).first.wait_for(
-                state="visible", timeout=timeout_ms
-            )
+            self.page.get_by_text(_SCRIPT_LOAD_ERROR_RE).first.wait_for(state="visible", timeout=timeout_ms)
             return True
         except PlaywrightTimeoutError:
             return False

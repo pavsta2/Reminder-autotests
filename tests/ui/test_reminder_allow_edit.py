@@ -41,6 +41,7 @@ tests/ui/test_reminder_privacy.py. Осознанно оставлен лока�
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 from __future__ import annotations
 
 import json
@@ -73,9 +74,7 @@ EDGE_TOLERANCE_PX = 1
 
 def _add_third_party_recipient(modal: ReminderModal) -> None:
     """Предусловие: добавить стороннего получателя, чтобы Privacy появился."""
-    with allure.step(
-        f"Добавить стороннего получателя ({THIRD_PARTY_RECIPIENT}) в Recipients"
-    ):
+    with allure.step(f"Добавить стороннего получателя ({THIRD_PARTY_RECIPIENT}) в Recipients"):
         modal.open_dropdown()
         modal.clear_all()
         modal.search(THIRD_PARTY_RECIPIENT)
@@ -89,16 +88,11 @@ def _add_third_party_recipient(modal: ReminderModal) -> None:
 class TestAllowEditPresence:
     """Наличие, расположение и дефолтное состояние тоггла."""
 
-    @allure.title(
-        "REMCL-1333/1019: тоггл Allow edit справа от Privacy в той же строке, "
-        "подпись над тогглом"
-    )
+    @allure.title("REMCL-1333/1019: тоггл Allow edit справа от Privacy в той же строке, подпись над тогглом")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1333", "REMCL-1019")
     @pytest.mark.parametrize("case_id", ["REMCL-1333", "REMCL-1019"])
-    def test_allow_edit_is_right_of_privacy_in_same_row(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_allow_edit_is_right_of_privacy_in_same_row(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1333: тоггл Allow edit расположен в той же строке, что и поле
         Privacy, справа от него; НАД тогглом видна подпись "Allow edit".
@@ -123,12 +117,8 @@ class TestAllowEditPresence:
         with allure.step("Выбрать Privacy = Private"):
             reminder_modal.select_privacy_option(PRIVACY_OPTION_PRIVATE)
         with allure.step("Тоггл и подпись Allow edit видны"):
-            assert reminder_modal.is_allow_edit_visible(), (
-                "Тоггл Allow edit или его подпись не отображаются"
-            )
-            expect(reminder_modal.allow_edit_label_locator()).to_have_text(
-                ALLOW_EDIT_LABEL_TEXT
-            )
+            assert reminder_modal.is_allow_edit_visible(), "Тоггл Allow edit или его подпись не отображаются"
+            expect(reminder_modal.allow_edit_label_locator()).to_have_text(ALLOW_EDIT_LABEL_TEXT)
         with allure.step("Получить координаты Privacy, тоггла и подписи"):
             privacy_box = reminder_modal.privacy_combobox_locator().bounding_box()
             toggle_box = reminder_modal.allow_edit_container_locator().bounding_box()
@@ -146,42 +136,28 @@ class TestAllowEditPresence:
                 name="Координаты Privacy / тоггла / подписи",
                 attachment_type=allure.attachment_type.JSON,
             )
-            assert privacy_box and toggle_box and label_box, (
-                "Не удалось получить размеры Privacy / тоггла / подписи"
-            )
+            assert privacy_box and toggle_box and label_box, "Не удалось получить размеры Privacy / тоггла / подписи"
         with allure.step("Тоггл правее поля Privacy"):
-            assert (
-                toggle_box["x"]
-                >= privacy_box["x"] + privacy_box["width"] - EDGE_TOLERANCE_PX
-            ), (
+            assert toggle_box["x"] >= privacy_box["x"] + privacy_box["width"] - EDGE_TOLERANCE_PX, (
                 f"Тоггл (x={toggle_box['x']}) должен быть правее Privacy "
                 f"(x={privacy_box['x']}, width={privacy_box['width']})"
             )
         with allure.step("Тоггл и Privacy в одной строке"):
             y_diff = abs(toggle_box["y"] - privacy_box["y"])
-            assert y_diff < ROW_Y_TOLERANCE_PX, (
-                f"Тоггл и Privacy должны быть в одной строке, разница Y={y_diff}px"
-            )
+            assert y_diff < ROW_Y_TOLERANCE_PX, f"Тоггл и Privacy должны быть в одной строке, разница Y={y_diff}px"
         with allure.step("Подпись Allow edit НАД тогглом"):
-            assert (
-                label_box["y"] + label_box["height"]
-                <= toggle_box["y"] + EDGE_TOLERANCE_PX
-            ), (
+            assert label_box["y"] + label_box["height"] <= toggle_box["y"] + EDGE_TOLERANCE_PX, (
                 f"Подпись (y={label_box['y']}, height={label_box['height']}) "
                 f"должна быть НАД тогглом (y={toggle_box['y']}). "
                 "Если по координатам во вложении подпись на самом деле слева — "
                 "это расхождение кейса с реализацией, нужно решение автора кейсов."
             )
 
-    @allure.title(
-        "REMCL-1334/1019: тоггл Allow edit по умолчанию в состоянии Off"
-    )
+    @allure.title("REMCL-1334/1019: тоггл Allow edit по умолчанию в состоянии Off")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1334", "REMCL-1019")
     @pytest.mark.parametrize("case_id", ["REMCL-1334", "REMCL-1019"])
-    def test_allow_edit_is_off_by_default(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_allow_edit_is_off_by_default(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1334: открыть форму, добавить стороннего получателя, выбрать
         Privacy = Private → тоггл Allow edit визуально Off.
@@ -206,10 +182,7 @@ class TestAllowEditPresence:
 class TestAllowEditDisabledState:
     """Поведение тоггла при Privacy = Public."""
 
-    @allure.title(
-        "REMCL-1335: при Privacy = Public тоггл Allow edit disabled "
-        "и недоступен для взаимодействия"
-    )
+    @allure.title("REMCL-1335: при Privacy = Public тоггл Allow edit disabled и недоступен для взаимодействия")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1335")
     @pytest.mark.parametrize("case_id", ["REMCL-1335"])
@@ -231,28 +204,20 @@ class TestAllowEditDisabledState:
         with allure.step("Input тоггла задизейблен"):
             expect(reminder_modal.allow_edit_checkbox_locator()).to_be_disabled()
         with allure.step("Обёртка switchBase помечена aria-disabled=true"):
-            expect(reminder_modal.allow_edit_switch_base_locator()).to_have_attribute(
-                "aria-disabled", "true"
-            )
+            expect(reminder_modal.allow_edit_switch_base_locator()).to_have_attribute("aria-disabled", "true")
         with allure.step("Попытка клика не проходит (элемент неинтерактивен)"):
             assert not reminder_modal.try_toggle_allow_edit(), (
-                "Клик по тогглу прошёл, хотя при Privacy = Public он должен "
-                "быть недоступен для взаимодействия"
+                "Клик по тогглу прошёл, хотя при Privacy = Public он должен быть недоступен для взаимодействия"
             )
         with allure.step("Состояние тоггла осталось Off"):
             expect(reminder_modal.allow_edit_checkbox_locator()).not_to_be_checked()
 
-    @allure.title(
-        "REMCL-1020: тултип неактивного тоггла Allow edit содержит текст "
-        "о проектных правах"
-    )
+    @allure.title("REMCL-1020: тултип неактивного тоггла Allow edit содержит текст о проектных правах")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1020")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1020"])
-    def test_remcl_1020_allow_edit_tooltip_when_disabled(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1020_allow_edit_tooltip_when_disabled(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1020: при наведении на неактивный ЧБ "Allow edit" появляется
         тултип "Editing of public reminders is controlled by project-level
@@ -270,9 +235,7 @@ class TestAllowEditDisabledState:
         with allure.step("Выбрать Privacy = Private (тоггл активен)"):
             reminder_modal.select_privacy_option(PRIVACY_OPTION_PRIVATE)
         with allure.step("В активном состоянии тултипа нет (aria-label пустой)"):
-            expect(reminder_modal.allow_edit_container_locator()).to_have_attribute(
-                "aria-label", ""
-            )
+            expect(reminder_modal.allow_edit_container_locator()).to_have_attribute("aria-label", "")
         with allure.step("Выбрать Privacy = Public (тоггл становится неактивным)"):
             reminder_modal.select_privacy_option(PRIVACY_OPTION_PUBLIC)
         with allure.step("Тултип содержит дословный текст из кейса"):
@@ -286,15 +249,11 @@ class TestAllowEditDisabledState:
 class TestAllowEditKeyboard:
     """Клавиатурное управление тогглом (REMCL-1336/1337/1338)."""
 
-    @allure.title(
-        "REMCL-1336: активный тоггл Allow edit получает фокус при переходе по Tab"
-    )
+    @allure.title("REMCL-1336: активный тоггл Allow edit получает фокус при переходе по Tab")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1336")
     @pytest.mark.parametrize("case_id", ["REMCL-1336"])
-    def test_remcl_1336_allow_edit_reachable_by_tab(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1336_allow_edit_reachable_by_tab(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1336 — ЧАСТИЧНО ПОКРЫТ: проверяется, что активный тоггл
         достижим с клавиатуры и получает фокус. ВИЗУАЛЬНЫЙ focus-индикатор
@@ -308,8 +267,7 @@ class TestAllowEditKeyboard:
         with allure.step("Нажимать Tab, пока фокус не попадёт в тоггл Allow edit"):
             tab_count = reminder_modal.tab_to_allow_edit()
             assert tab_count is not None, (
-                "Тоггл Allow edit не получил фокус по Tab за 25 нажатий "
-                "(при Privacy = Private он должен быть достижим)"
+                "Тоггл Allow edit не получил фокус по Tab за 25 нажатий (при Privacy = Private он должен быть достижим)"
             )
             allure.attach(
                 str(tab_count),
@@ -330,9 +288,7 @@ class TestAllowEditKeyboard:
     @allure.tag("REMCL-1337")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1337"])
-    def test_remcl_1337_allow_edit_turns_on_by_space(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1337_allow_edit_turns_on_by_space(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1337: выбрать Privacy = Private, перейти к тогглу клавишей Tab
         (тоггл получает фокус), нажать Space → тоггл в состоянии On.
@@ -341,9 +297,7 @@ class TestAllowEditKeyboard:
         with allure.step("Выбрать Privacy = Private"):
             reminder_modal.select_privacy_option(PRIVACY_OPTION_PRIVATE)
         with allure.step("Перейти к тогглу клавишей Tab — тоггл получает фокус"):
-            assert reminder_modal.tab_to_allow_edit() is not None, (
-                "Тоггл не получил фокус по Tab"
-            )
+            assert reminder_modal.tab_to_allow_edit() is not None, "Тоггл не получил фокус по Tab"
             expect(reminder_modal.allow_edit_checkbox_locator()).to_be_focused()
         with allure.step("Исходно тоггл Off"):
             expect(reminder_modal.allow_edit_checkbox_locator()).not_to_be_checked()
@@ -352,16 +306,12 @@ class TestAllowEditKeyboard:
         with allure.step("Тоггл переключился в On"):
             expect(reminder_modal.allow_edit_checkbox_locator()).to_be_checked()
 
-    @allure.title(
-        "REMCL-1338: тоггл Allow edit переключается в Off повторным Space"
-    )
+    @allure.title("REMCL-1338: тоггл Allow edit переключается в Off повторным Space")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1338")
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1338"])
-    def test_remcl_1338_allow_edit_turns_off_by_second_space(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1338_allow_edit_turns_off_by_second_space(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1338: Privacy = Private, Tab к тогглу, Space → On,
         повторный Space → Off.
@@ -370,9 +320,7 @@ class TestAllowEditKeyboard:
         with allure.step("Выбрать Privacy = Private"):
             reminder_modal.select_privacy_option(PRIVACY_OPTION_PRIVATE)
         with allure.step("Перейти к тогглу клавишей Tab"):
-            assert reminder_modal.tab_to_allow_edit() is not None, (
-                "Тоггл не получил фокус по Tab"
-            )
+            assert reminder_modal.tab_to_allow_edit() is not None, "Тоггл не получил фокус по Tab"
             expect(reminder_modal.allow_edit_checkbox_locator()).to_be_focused()
         with allure.step("Первое нажатие Space — тоггл в состоянии On"):
             reminder_modal.toggle_allow_edit_by_space()

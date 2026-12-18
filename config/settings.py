@@ -4,6 +4,7 @@
 Используем pydantic-settings, чтобы конфиг был валидирован и типизирован,
 а не разбросан по os.environ в разных модулях.
 """
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -313,8 +314,7 @@ class Settings(BaseSettings):
     # ========================================================================
     rtm_api_token: str = Field(
         description=(
-            "API токен из настроек RTM (Apps > RTM > App settings > "
-            "API Tokens). Сгенерировать с доступом 'Automation'."
+            "API токен из настроек RTM (Apps > RTM > App settings > API Tokens). Сгенерировать с доступом 'Automation'."
         ),
     )
 
@@ -330,8 +330,7 @@ class Settings(BaseSettings):
     rtm_project_key: str = Field(
         default="REMCL",
         description=(
-            "Ключ проекта Jira, в котором включен RTM. Используется как "
-            "projectKey в запросе импорта результатов."
+            "Ключ проекта Jira, в котором включен RTM. Используется как projectKey в запросе импорта результатов."
         ),
     )
 
@@ -367,10 +366,7 @@ class Settings(BaseSettings):
         рисковать отправить реальное письмо посторонним людям (см.
         описание полей выше и ИСПРАВЛЕНО 2026-11-19 про MAIL_IMAP_LOGIN).
         """
-        return bool(
-            self.mail_test_recipient_display_name
-            and self.jira_test_group_containing_mail_recipient
-        )
+        return bool(self.mail_test_recipient_display_name and self.jira_test_group_containing_mail_recipient)
 
     def has_mail_imap_credentials(self) -> bool:
         """
@@ -380,9 +376,7 @@ class Settings(BaseSettings):
         не заданы — аналогично has_user_without_group_reminder_permission_
         credentials выше.
         """
-        return bool(
-            self.mail_imap_host and self.mail_imap_login and self.mail_imap_password
-        )
+        return bool(self.mail_imap_host and self.mail_imap_login and self.mail_imap_password)
 
     @property
     def jira_test_group_names_list(self) -> list[str]:
@@ -396,11 +390,7 @@ class Settings(BaseSettings):
         """
         if not self.jira_test_group_names:
             return []
-        return [
-            name.strip()
-            for name in self.jira_test_group_names.split(",")
-            if name.strip()
-        ]
+        return [name.strip() for name in self.jira_test_group_names.split(",") if name.strip()]
 
     @property
     def jira_users_without_issue_access_display_names_list(self) -> list[str]:
@@ -414,11 +404,7 @@ class Settings(BaseSettings):
         """
         if not self.jira_users_without_issue_access_display_names:
             return []
-        return [
-            name.strip()
-            for name in self.jira_users_without_issue_access_display_names.split(",")
-            if name.strip()
-        ]
+        return [name.strip() for name in self.jira_users_without_issue_access_display_names.split(",") if name.strip()]
 
     @property
     def jira_test_groups_containing_mail_recipient_list(self) -> list[str]:
@@ -434,11 +420,7 @@ class Settings(BaseSettings):
         """
         if not self.jira_test_groups_containing_mail_recipient:
             return []
-        return [
-            name.strip()
-            for name in self.jira_test_groups_containing_mail_recipient.split(",")
-            if name.strip()
-        ]
+        return [name.strip() for name in self.jira_test_groups_containing_mail_recipient.split(",") if name.strip()]
 
     @property
     def storage_state_path(self) -> Path:

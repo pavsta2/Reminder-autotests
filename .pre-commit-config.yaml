@@ -1,8 +1,55 @@
+# .pre-commit-config.yaml
+# Конфигурация git-хуков для автоматической проверки и форматирования кода перед коммитом.
+# Актуально для стека: uv + pyproject.toml + ruff + black
+
 repos:
-  - repo: https://github.com/jazzband/pip-tools
-    rev: 7.4.1
+  # ============================================================================
+  # 1. Базовые проверки (pre-commit-hooks)
+  # ============================================================================
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      - id: pip-compile
-        name: pip-compile (check requirements.txt is up to date)
-        files: ^requirements\.in$
-        args: [requirements.in, --output-file=requirements.txt, --generate-hashes, --quiet]
+      - id: trailing-whitespace       # Удаляет лишние пробелы в конце строк
+      - id: end-of-file-fixer         # Добавляет пустую строку в конец файла, если её нет
+      - id: check-yaml                # Проверяет синтаксис YAML-файлов
+      - id: check-toml                # Проверяет синтаксис TOML-файлов (КРИТИЧНО для pyproject.toml!)
+      - id: check-added-large-files   # Предотвращает коммит больших файлов (например, скриншотов или логов)
+        args: ['--maxkb=1000']
+
+  # ============================================================================
+  # 2. Линтинг и исправление кода (Ruff)
+  # Заменяет flake8, isort, pyupgrade и др. Работает в 10-100 раз быстрее.
+  # ============================================================================
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # Версия должна соответствовать версии ruff в pyproject.toml (>=0.4.0)
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        args: [--fix]                 # Автоматически исправляет безопасные ошибки
+      - id: ruff-format
+        name: ruff (format)
+        # Примечание: Если вы строго хотите использовать black вместо ruff-format,
+        # удалите этот хук и раскомментируйте секцию "black" ниже.
+
+  # ============================================================================
+  # 3. Форматирование кода (Black) - ОПЦИОНАЛЬНО
+  # ============================================================================
+  # Если в pyproject.toml вы решили оставить black как основной форматтер,
+  # раскомментируйте этот блок и удалите `ruff-format` выше.
+  # - repo: https://github.com/psf/black
+  #   rev: 24.4.2
+  #   hooks:
+  #     - id: black
+  #       language_version: python3.11
+
+  # ============================================================================
+  # 4. Проверка типов (MyPy) - ОПЦИОНАЛЬНО
+  # ============================================================================
+  # MyPy может быть медленным. Обычно его запускают в CI, а не в pre-commit.
+  # Если хотите включить локально, раскомментируйте:
+  # - repo: https://github.com/pre-commit/mirrors-mypy
+  #   rev: v1.10.0
+  #   hooks:
+  #     - id: mypy
+  #       additional_dependencies: [types-requests, types-python-dotenv]

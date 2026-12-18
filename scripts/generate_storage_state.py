@@ -80,23 +80,13 @@ def login_and_save_storage_state(
     свой Playwright + браузер и закрывает их по завершению, как и раньше.
     """
     login_email = email if email is not None else settings.jira_user_email
-    login_password = (
-        password
-        if password is not None
-        else settings.jira_user_password.get_secret_value()
-    )
-    target_storage_state_path = (
-        storage_state_path
-        if storage_state_path is not None
-        else settings.storage_state_path
-    )
+    login_password = password if password is not None else settings.jira_user_password.get_secret_value()
+    target_storage_state_path = storage_state_path if storage_state_path is not None else settings.storage_state_path
 
     target_storage_state_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _run(active_browser: Browser) -> None:
-        context = active_browser.new_context(
-            locale="ru-RU", timezone_id="Europe/Moscow"
-        )
+        context = active_browser.new_context(locale="ru-RU", timezone_id="Europe/Moscow")
         page = context.new_page()
 
         login_page = LoginPage(page)
@@ -106,10 +96,7 @@ def login_and_save_storage_state(
         if login_page.is_email_verification_required():
             code = os.environ.get("EMAIL_OTP_CODE")
             if not code:
-                print(
-                    f"Проверьте почту {login_email} — "
-                    "Atlassian прислал код подтверждения."
-                )
+                print(f"Проверьте почту {login_email} — Atlassian прислал код подтверждения.")
                 code = input("Введите код подтверждения: ").strip()
             login_page.enter_email_verification_code(code)
 
@@ -125,9 +112,7 @@ def login_and_save_storage_state(
             )
 
         context.storage_state(path=str(target_storage_state_path))
-        print(
-            f"storage_state ({account_label}) сохранён: " f"{target_storage_state_path}"
-        )
+        print(f"storage_state ({account_label}) сохранён: {target_storage_state_path}")
         context.close()
 
     if browser is not None:
@@ -183,9 +168,7 @@ def main() -> None:
     login_and_save_storage_state(
         settings,
         email=settings.jira_user_without_group_reminder_permission_email,
-        password=(
-            settings.jira_user_without_group_reminder_permission_password.get_secret_value()
-        ),
+        password=(settings.jira_user_without_group_reminder_permission_password.get_secret_value()),
         storage_state_path=settings.without_group_reminder_permission_storage_state_path,
         account_label="пользователя без права на групповые ремайндеры",
     )

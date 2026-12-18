@@ -9,6 +9,7 @@ has_recipients_visibility_warning_flag() сохранён с прежней си
 форме, и держать их локаторы здесь означало дублировать их же в других
 местах (ошибка URL и т.п.).
 """
+
 from __future__ import annotations
 
 from playwright.sync_api import Page
@@ -27,8 +28,7 @@ _settings = get_settings()
 # Константа оставлена здесь (на неё могут ссылаться существующие тесты);
 # сам поиск теперь идёт через Notification.
 RECIPIENTS_VISIBILITY_WARNING_TEXT = (
-    "Only recipients who can view the work item when the reminder is sent "
-    "will receive it."
+    "Only recipients who can view the work item when the reminder is sent will receive it."
 )
 
 
@@ -58,9 +58,7 @@ class IssuePage(BasePage):
         """Проверяет наличие контекстной секции плагина Reminder в сайдбаре задачи."""
         return self.reminder_panel.is_present(timeout_ms=timeout_ms)
 
-    def has_recipients_visibility_warning_flag(
-        self, timeout_ms: int = 10_000
-    ) -> bool:
+    def has_recipients_visibility_warning_flag(self, timeout_ms: int = 10_000) -> bool:
         """
         REMCL-2734/2735: проверяет, что после создания ремайндера появился
         предупреждающий flag с текстом RECIPIENTS_VISIBILITY_WARNING_TEXT.
@@ -81,6 +79,4 @@ class IssuePage(BasePage):
         recipient'а-пользователя (REMCL-2734). Для группы (REMCL-2735) тот же
         текст предполагается по аналогии — отдельным скриншотом не подтверждён.
         """
-        return self.notification.has_with_text(
-            RECIPIENTS_VISIBILITY_WARNING_TEXT, timeout_ms=timeout_ms
-        )
+        return self.notification.has_with_text(RECIPIENTS_VISIBILITY_WARNING_TEXT, timeout_ms=timeout_ms)

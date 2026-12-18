@@ -255,9 +255,7 @@ class MessageEditor:
         return "ql-blank" in (self._editor.get_attribute("class") or "").split()
 
     def is_focused(self) -> bool:
-        return bool(
-            self._editor.evaluate("el => el === el.ownerDocument.activeElement")
-        )
+        return bool(self._editor.evaluate("el => el === el.ownerDocument.activeElement"))
 
     def is_format_active(self, name: FormatName) -> bool:
         cls = self.format_button(name).get_attribute("class") or ""

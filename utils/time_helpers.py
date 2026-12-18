@@ -29,9 +29,7 @@ MOSCOW_TZ = ZoneInfo("Europe/Moscow")
 PLUGIN_SCHEDULE_POLL_BUFFER_S = 5 * 60
 
 
-def round_up_to_next_five_minutes(
-    moment: datetime, min_buffer: timedelta = timedelta(minutes=1)
-) -> datetime:
+def round_up_to_next_five_minutes(moment: datetime, min_buffer: timedelta = timedelta(minutes=1)) -> datetime:
     """
     Округляет `moment` + `min_buffer` ВВЕРХ до ближайшей минуты, кратной 5,
     обнуляя секунды/микросекунды.

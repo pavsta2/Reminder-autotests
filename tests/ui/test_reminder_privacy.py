@@ -5,8 +5,10 @@
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 import allure
 import pytest
+
 from pages.components.reminder_modal import (
     PRIVACY_OPTION_PRIVATE,
     PRIVACY_OPTION_PUBLIC,
@@ -59,9 +61,7 @@ class TestPrivacyVisibility:
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1323")
     @pytest.mark.parametrize("case_id", ["REMCL-1323"])
-    def test_remcl_1323_privacy_hidden_when_recipients_empty(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1323_privacy_hidden_when_recipients_empty(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         Если очистить поле Recipients, поле Privacy также должно исчезнуть.
         """
@@ -69,9 +69,7 @@ class TestPrivacyVisibility:
             reminder_modal.clear_all()
             reminder_modal.close_dropdown_by_clicking_outside()
         with allure.step("Проверить, что поле Privacy НЕ видно"):
-            assert not reminder_modal.is_privacy_visible(), (
-                "Поле Privacy не должно быть видно, когда Recipients пусты"
-            )
+            assert not reminder_modal.is_privacy_visible(), "Поле Privacy не должно быть видно, когда Recipients пусты"
 
     @allure.title("REMCL-1316: Privacy появляется при добавлении стороннего пользователя")
     @allure.severity(allure.severity_level.CRITICAL)
@@ -96,16 +94,11 @@ class TestPrivacyVisibility:
 class TestPrivacyFieldUI:
     """Тесты UI-элементов поля Privacy (требуется наличие стороннего получателя)."""
 
-    @allure.title(
-        "REMCL-1325: Поле Privacy получает видимый focus-индикатор "
-        "при переходе по Tab"
-    )
+    @allure.title("REMCL-1325: Поле Privacy получает видимый focus-индикатор при переходе по Tab")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1325")
     @pytest.mark.parametrize("case_id", ["REMCL-1325"])
-    def test_remcl_1325_privacy_focus_indicator_on_tab(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1325_privacy_focus_indicator_on_tab(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1325: Поле Privacy получает видимый focus-индикатор при
         переходе по Tab.
@@ -123,9 +116,7 @@ class TestPrivacyFieldUI:
 
         with allure.step("Нажимать Tab, пока фокус не попадёт в Privacy"):
             tab_count = reminder_modal.tab_to_privacy()
-            assert tab_count is not None, (
-                "Поле Privacy не получило фокус по Tab за 20 нажатий"
-            )
+            assert tab_count is not None, "Поле Privacy не получило фокус по Tab за 20 нажатий"
             allure.attach(
                 str(tab_count),
                 name="Нажатий Tab до Privacy",
@@ -144,9 +135,7 @@ class TestPrivacyFieldUI:
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1320")
     @pytest.mark.parametrize("case_id", ["REMCL-1320"])
-    def test_remcl_1320_privacy_dropdown_has_two_options(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1320_privacy_dropdown_has_two_options(self, reminder_modal: ReminderModal, case_id: str) -> None:
         add_third_party_recipient(reminder_modal)
 
         with allure.step("Открыть дропдаун Privacy"):
@@ -167,9 +156,7 @@ class TestPrivacyFieldUI:
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1321")
     @pytest.mark.parametrize("case_id", ["REMCL-1321"])
-    def test_remcl_1321_privacy_has_tooltip_icon(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1321_privacy_has_tooltip_icon(self, reminder_modal: ReminderModal, case_id: str) -> None:
         add_third_party_recipient(reminder_modal)
 
         with allure.step("Проверить видимость иконки тултипа рядом с лейблом Privacy"):
@@ -181,9 +168,7 @@ class TestPrivacyFieldUI:
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1018")
     @pytest.mark.parametrize("case_id", ["REMCL-1018"])
-    def test_remcl_1018_privacy_tooltip_text(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_remcl_1018_privacy_tooltip_text(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1018: При наведении курсора на иконку с вопросительным знаком
         в круге справа от названия поля "Privacy" появляется Тултип с текстом:
@@ -193,9 +178,7 @@ class TestPrivacyFieldUI:
 
         with allure.step("Получить текст тултипа из атрибута aria-label иконки"):
             tooltip_text = reminder_modal.get_privacy_tooltip_text()
-            assert tooltip_text is not None, (
-                "Текст тултипа Privacy не найден в атрибуте aria-label"
-            )
+            assert tooltip_text is not None, "Текст тултипа Privacy не найден в атрибуте aria-label"
 
         with allure.step("Проверить, что текст содержит ключевые фразы"):
             assert "Privacy defines who can see" in tooltip_text, (
@@ -244,9 +227,7 @@ class TestPrivacyFieldLogic:
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1331", "REMCL-1332")
     @pytest.mark.parametrize("case_id", ["REMCL-1331", "REMCL-1332"])
-    def test_privacy_allow_edit_toggle_behavior(
-        self, reminder_modal: ReminderModal, case_id: str
-    ) -> None:
+    def test_privacy_allow_edit_toggle_behavior(self, reminder_modal: ReminderModal, case_id: str) -> None:
         """
         REMCL-1331: Выбор Private активирует тоггл Allow edit.
         REMCL-1332: Выбор Public переводит тоггл Allow edit в disabled и сбрасывает в Off.
@@ -255,9 +236,7 @@ class TestPrivacyFieldLogic:
         with allure.step("Выбрать Privacy = Public"):
             reminder_modal.select_privacy_option("Public")
         with allure.step("Проверить, что Allow edit disabled и выключен (Off)"):
-            assert reminder_modal.is_allow_edit_disabled(), (
-                "Тоггл Allow edit должен быть disabled при Privacy = Public"
-            )
+            assert reminder_modal.is_allow_edit_disabled(), "Тоггл Allow edit должен быть disabled при Privacy = Public"
             assert not reminder_modal.is_allow_edit_on(), (
                 "Тоггл Allow edit должен быть в состоянии Off при Privacy = Public"
             )

@@ -9,6 +9,7 @@
 (Путь Б из Project Instructions), так как Deviniti RTM ищет ключи тест-кейсов
 только в параметризованной части nodeid ([REMCL-XXXX]), а не в имени функции.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -35,9 +36,7 @@ _PLUGIN_SCHEDULE_POLL_BUFFER_S = 5 * 60
 def recipients_modal(issue_page: IssuePage, issue_key: str) -> Iterator[ReminderModal]:
     """Открывает задачу и модалку "New reminder", отдаёт готовый ReminderModal."""
     issue_page.open(issue_key)
-    assert (
-        issue_page.has_reminder_section()
-    ), "Секция Reminder не найдена на странице задачи"
+    assert issue_page.has_reminder_section(), "Секция Reminder не найдена на странице задачи"
     issue_page.reminder_panel.expand()
     modal = issue_page.reminder_panel.open_create_modal()
     yield modal
@@ -61,13 +60,11 @@ def recipients_modal_as_user_without_group_reminder_permission(
 ) -> Iterator[ReminderModal]:
     """Форма под вторым пользователем — без права на групповые ремайндеры."""
     issue_page_as_user_without_group_reminder_permission.open(issue_key)
-    assert (
-        issue_page_as_user_without_group_reminder_permission.has_reminder_section()
-    ), "Секция Reminder не найдена на странице задачи (под вторым пользователем)"
-    issue_page_as_user_without_group_reminder_permission.reminder_panel.expand()
-    modal = (
-        issue_page_as_user_without_group_reminder_permission.reminder_panel.open_create_modal()
+    assert issue_page_as_user_without_group_reminder_permission.has_reminder_section(), (
+        "Секция Reminder не найдена на странице задачи (под вторым пользователем)"
     )
+    issue_page_as_user_without_group_reminder_permission.reminder_panel.expand()
+    modal = issue_page_as_user_without_group_reminder_permission.reminder_panel.open_create_modal()
     yield modal
     try:
         modal.close()
@@ -115,9 +112,7 @@ def test_remcl_1017_recipients_tooltip_shows_expected_text_on_hover(
     with allure.step("Проверить текст тултипа"):
         text = recipients_modal.tooltip_text()
         assert text is not None, "Тултип не появился по наведению"
-        assert (
-            "necessary permissions" in text and "groups or roles" in text
-        ), f"Неожиданный текст тултипа: {text!r}"
+        assert "necessary permissions" in text and "groups or roles" in text, f"Неожиданный текст тултипа: {text!r}"
 
 
 # --- REMCL-2852 / REMCL-1063 ---
@@ -138,8 +133,7 @@ def test_default_recipient_is_reminder_creator(
     with allure.step("Открыть форму создания ремайндера"):
         pass
     with allure.step(
-        "Проверить, что в поле Recipients по умолчанию ровно один тег — "
-        "текущий пользователь (создатель ремайндера)"
+        "Проверить, что в поле Recipients по умолчанию ровно один тег — текущий пользователь (создатель ремайндера)"
     ):
         tags = recipients_modal.selected_tags()
         assert tags == [settings.jira_user_display_name], (
@@ -157,9 +151,7 @@ def test_default_recipient_is_reminder_creator(
 @pytest.mark.issue_panel
 @pytest.mark.recipients
 @pytest.mark.parametrize("case_id", ["REMCL-1069", "REMCL-1109", "REMCL-1111"])
-def test_selected_recipients_shown_as_tags(
-    recipients_modal: ReminderModal, case_id: str
-) -> None:
+def test_selected_recipients_shown_as_tags(recipients_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1069 / REMCL-1109 / REMCL-1111."""
     with allure.step("Выбрать Assignee и Reporter в поле Recipients"):
         _select_two_recipients(recipients_modal)
@@ -189,9 +181,9 @@ def test_remcl_1070_placeholder_disappears_after_selecting_recipient(
         recipients_modal.open_dropdown()
         recipients_modal.select("Assignee")
     with allure.step("Проверить, что placeholder исчез"):
-        assert not recipients_modal.is_placeholder_visible(
-            timeout_ms=1_500
-        ), "Placeholder всё ещё виден после выбора recipient"
+        assert not recipients_modal.is_placeholder_visible(timeout_ms=1_500), (
+            "Placeholder всё ещё виден после выбора recipient"
+        )
 
 
 @allure.severity(allure.severity_level.NORMAL)
@@ -268,9 +260,7 @@ def test_remcl_1087_required_error_appears_after_removing_all_recipients_one_by_
 @pytest.mark.issue_panel
 @pytest.mark.recipients
 @pytest.mark.parametrize("case_id", ["REMCL-1088", "REMCL-1073"])
-def test_required_error_disappears_after_selecting_recipient(
-    recipients_modal: ReminderModal, case_id: str
-) -> None:
+def test_required_error_disappears_after_selecting_recipient(recipients_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1088 / REMCL-1073."""
     with allure.step("Очистить поле Recipients и убедиться, что показана ошибка"):
         recipients_modal.clear_all()
@@ -279,9 +269,9 @@ def test_required_error_disappears_after_selecting_recipient(
         recipients_modal.open_dropdown()
         recipients_modal.select("Assignee")
     with allure.step("Проверить, что сообщение об ошибке исчезло"):
-        assert not recipients_modal.has_required_error(
-            timeout_ms=1_500
-        ), "Сообщение об ошибке всё ещё видно после выбора recipient"
+        assert not recipients_modal.has_required_error(timeout_ms=1_500), (
+            "Сообщение об ошибке всё ещё видно после выбора recipient"
+        )
     with allure.step("Проверить, что кнопка Create снова активна"):
         assert recipients_modal.is_create_enabled(), "Кнопка Create не стала активной"
 
@@ -355,9 +345,7 @@ def test_remcl_1077_groups_section_visible_for_user_with_rights(
 @pytest.mark.issue_panel
 @pytest.mark.recipients
 @pytest.mark.parametrize("case_id", ["REMCL-1080", "REMCL-1067"])
-def test_assignee_and_reporter_listed_first_in_users_section(
-    recipients_modal: ReminderModal, case_id: str
-) -> None:
+def test_assignee_and_reporter_listed_first_in_users_section(recipients_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1080 / REMCL-1067."""
     with allure.step("Открыть дропдаун поля Recipients"):
         recipients_modal.open_dropdown()
@@ -398,8 +386,7 @@ def _exit_recipients_field_via_shift_tab(
         if not modal.is_field_focused():
             return
     raise AssertionError(
-        f"Предусловие не выполнено: фокус остался в поле Recipients даже "
-        f"после {max_presses} Shift+Tab"
+        f"Предусловие не выполнено: фокус остался в поле Recipients даже после {max_presses} Shift+Tab"
     )
 
 
@@ -515,10 +502,12 @@ def test_remcl_1092_search_is_case_insensitive(
     with allure.step("Проверить, что пользователь найден несмотря на регистр"):
         expect(recipients_modal.option("Aleksey Mitin")).to_be_visible(timeout=10_000)
 
+
 _EMPTY_RESULT_CASES = {
     "REMCL-1093": "qwzxcvqwzxcv",
     "REMCL-1094": "    ",
 }
+
 
 @allure.severity(allure.severity_level.NORMAL)
 @allure.label("feature", "Reminder creation form")
@@ -528,9 +517,7 @@ _EMPTY_RESULT_CASES = {
 @pytest.mark.issue_panel
 @pytest.mark.recipients
 @pytest.mark.parametrize("case_id", list(_EMPTY_RESULT_CASES.keys()))
-def test_empty_result_state_shown(
-    recipients_modal: ReminderModal, case_id: str
-) -> None:
+def test_empty_result_state_shown(recipients_modal: ReminderModal, case_id: str) -> None:
     """REMCL-1093 / REMCL-1094."""
     query = _EMPTY_RESULT_CASES[case_id]
     with allure.step(f"Ввести в поле Recipients строку {query!r}"):
@@ -625,17 +612,17 @@ def test_remcl_1107_dropdown_results_update_as_search_query_changes(
         recipients_modal.search("watch")
         recipients_modal.wait_for_search_to_settle()
         assert recipients_modal.is_groups_section_visible(), "Секция 'Groups' не найдена по запросу 'watch'"
-        assert not recipients_modal.is_users_section_visible(
-            timeout_ms=1_500
-        ), "Секция 'Users' неожиданно видна по запросу 'watch'"
+        assert not recipients_modal.is_users_section_visible(timeout_ms=1_500), (
+            "Секция 'Users' неожиданно видна по запросу 'watch'"
+        )
     with allure.step("Сменить запрос на 'Aleks'"):
         recipients_modal.search("Aleks")
         recipients_modal.wait_for_search_to_settle()
     with allure.step("Проверить, что результат обновился"):
         assert recipients_modal.is_users_section_visible(), "Секция 'Users' не найдена по запросу 'Aleks'"
-        assert not recipients_modal.is_groups_section_visible(
-            timeout_ms=1_500
-        ), "Секция 'Groups' всё ещё видна после смены запроса на 'Aleks'"
+        assert not recipients_modal.is_groups_section_visible(timeout_ms=1_500), (
+            "Секция 'Groups' всё ещё видна после смены запроса на 'Aleks'"
+        )
 
 
 @allure.severity(allure.severity_level.NORMAL)
@@ -657,9 +644,7 @@ def test_remcl_1108_dropdown_closes_on_outside_click(
     with allure.step("Кликнуть по области вне поля Recipients"):
         recipients_modal.close_dropdown_by_clicking_outside()
     with allure.step("Проверить, что дропдаун закрылся"):
-        assert not recipients_modal.is_dropdown_open(
-            timeout_ms=2_000
-        ), "Дропдаун всё ещё открыт после клика вне поля"
+        assert not recipients_modal.is_dropdown_open(timeout_ms=2_000), "Дропдаун всё ещё открыт после клика вне поля"
 
 
 @allure.severity(allure.severity_level.NORMAL)
@@ -705,13 +690,9 @@ def test_remcl_1112_selected_recipient_persists_after_closing_dropdown(
         recipients_modal.select("Assignee")
     with allure.step("Закрыть дропдаун кликом вне поля"):
         recipients_modal.close_dropdown_by_clicking_outside()
-        assert not recipients_modal.is_dropdown_open(
-            timeout_ms=2_000
-        ), "Предусловие не выполнено: дропдаун не закрылся"
+        assert not recipients_modal.is_dropdown_open(timeout_ms=2_000), "Предусловие не выполнено: дропдаун не закрылся"
     with allure.step("Проверить, что тег 'Assignee' всё ещё виден"):
-        assert "Assignee" in recipients_modal.selected_tags(), (
-            "Тег 'Assignee' пропал после закрытия дропдауна"
-        )
+        assert "Assignee" in recipients_modal.selected_tags(), "Тег 'Assignee' пропал после закрытия дропдауна"
 
 
 # --- Skip / Негативные сценарии ---
@@ -754,9 +735,7 @@ def test_groups_hidden_and_search_users_only_for_user_without_rights(
 @pytest.mark.validation
 @pytest.mark.issue_panel
 @pytest.mark.recipients
-@pytest.mark.parametrize(
-    "case_id", ["REMCL-1078", "REMCL-1091", "REMCL-1095", "REMCL-1096"]
-)
+@pytest.mark.parametrize("case_id", ["REMCL-1078", "REMCL-1091", "REMCL-1095", "REMCL-1096"])
 def test_roles_section_behavior(case_id: str) -> None:
     """REMCL-1078 / REMCL-1091 / REMCL-1095 / REMCL-1096."""
 
@@ -825,8 +804,7 @@ def resolve_recipient_spec(spec: str, settings: Settings) -> str:
         groups = settings.jira_test_group_names_list
         if index >= len(groups):
             pytest.skip(
-                f"JIRA_TEST_GROUP_NAMES в .env не содержит "
-                f"{index + 1}-ю реальную группу (сейчас задано {len(groups)}) "
+                f"JIRA_TEST_GROUP_NAMES в .env не содержит {index + 1}-ю реальную группу (сейчас задано {len(groups)}) "
             )
         return groups[index]
     return spec
@@ -886,17 +864,16 @@ def test_reminder_created_successfully_with_user_or_group_recipient(
             _select_recipient_spec(recipients_modal, spec, actual_name)
         tags = recipients_modal.selected_tags()
         assert sorted(tags) == sorted(actual_names), (
-            f"Предусловие не выполнено: ожидались теги {sorted(actual_names)!r}, "
-            f"получено {sorted(tags)!r}"
+            f"Предусловие не выполнено: ожидались теги {sorted(actual_names)!r}, получено {sorted(tags)!r}"
         )
     with allure.step(f"Ввести уникальный текст сообщения: {unique_message!r}"):
         recipients_modal.fill_message(unique_message)
     with allure.step("Нажать Create"):
         recipients_modal.submit()
     with allure.step("Проверить, что ремайндер с этим текстом появился в секции Reminder"):
-        assert issue_page.reminder_panel.has_reminder_with_text(
-            unique_message
-        ), "Созданный ремайндер не найден в секции Reminder на странице задачи"
+        assert issue_page.reminder_panel.has_reminder_with_text(unique_message), (
+            "Созданный ремайндер не найден в секции Reminder на странице задачи"
+        )
 
 
 @pytest.mark.skip(
@@ -947,22 +924,15 @@ def test_remcl_1114_single_reminder_when_recipient_selected_via_multiple_paths(
 ) -> None:
     """REMCL-1114."""
     if not settings.has_mail_test_recipient_and_group():
-        pytest.skip(
-            "MAIL_TEST_RECIPIENT_DISPLAY_NAME и/или JIRA_TEST_GROUP_"
-            "CONTAINING_MAIL_RECIPIENT не заданы в .env"
-        )
+        pytest.skip("MAIL_TEST_RECIPIENT_DISPLAY_NAME и/или JIRA_TEST_GROUP_CONTAINING_MAIL_RECIPIENT не заданы в .env")
     recipient_name = settings.mail_test_recipient_display_name
     group_name = settings.jira_test_group_containing_mail_recipient
-    with allure.step(
-        f"Выбрать recipient'ами одновременно '{recipient_name}' и группу '{group_name}'"
-    ):
+    with allure.step(f"Выбрать recipient'ами одновременно '{recipient_name}' и группу '{group_name}'"):
         recipients_modal.open_dropdown()
         recipients_modal.clear_all()
         recipients_modal.search(recipient_name)
         recipients_modal.wait_for_search_to_settle()
-        expect(recipients_modal.option_in_users_section(recipient_name)).to_be_visible(
-            timeout=10_000
-        )
+        expect(recipients_modal.option_in_users_section(recipient_name)).to_be_visible(timeout=10_000)
         recipients_modal.select_in_users_section(recipient_name)
         recipients_modal.search(group_name)
         recipients_modal.wait_for_search_to_settle()
@@ -995,23 +965,15 @@ def test_remcl_1114_single_reminder_when_recipient_selected_via_multiple_paths(
         attachment_type=allure.attachment_type.TEXT,
     )
     with allure.step("Дождаться письма по IMAP и убедиться, что пришло РОВНО одно"):
-        wait_timeout_s = int(
-            seconds_until_target
-            + settings.mail_wait_timeout_s
-            + _PLUGIN_SCHEDULE_POLL_BUFFER_S
-        )
-        email = mail_client.wait_for_email(
-            unique_message, since=since, timeout_s=wait_timeout_s
-        )
+        wait_timeout_s = int(seconds_until_target + settings.mail_wait_timeout_s + _PLUGIN_SCHEDULE_POLL_BUFFER_S)
+        email = mail_client.wait_for_email(unique_message, since=since, timeout_s=wait_timeout_s)
         allure.attach(
             f"from={email.from_!r}\ndate={email.date.isoformat()}\nsubject={email.subject!r}",
             name="Найденное письмо",
             attachment_type=allure.attachment_type.TEXT,
         )
         count = mail_client.count_matching(unique_message, since=since)
-        assert count == 1, (
-            f"Ожидалось РОВНО одно письмо, содержащее {unique_message!r}, но найдено {count}"
-        )
+        assert count == 1, f"Ожидалось РОВНО одно письмо, содержащее {unique_message!r}, но найдено {count}"
 
 
 def _resolve_mail_recipient_group_spec(spec: str, settings: Settings) -> str:
@@ -1036,10 +998,10 @@ def _resolve_mail_recipient_group_spec(spec: str, settings: Settings) -> str:
 @pytest.mark.recipients
 @pytest.mark.parametrize("case_id", ["REMCL-1118"])
 def test_group_recipient_reminder_delivered_to_known_member(
-        recipients_modal: ReminderModal,
-        settings: Settings,
-        mail_client: MailClient,
-        case_id: str,
+    recipients_modal: ReminderModal,
+    settings: Settings,
+    mail_client: MailClient,
+    case_id: str,
 ) -> None:
     """REMCL-1118."""
     if settings.mail_test_recipient_display_name is None:
@@ -1079,23 +1041,15 @@ def test_group_recipient_reminder_delivered_to_known_member(
             attachment_type=allure.attachment_type.TEXT,
         )
         with allure.step("Дождаться письма по IMAP и убедиться, что пришло РОВНО одно"):
-            wait_timeout_s = int(
-                seconds_until_target
-                + settings.mail_wait_timeout_s
-                + _PLUGIN_SCHEDULE_POLL_BUFFER_S
-            )
-            email = mail_client.wait_for_email(
-                unique_message, since=since, timeout_s=wait_timeout_s
-            )
+            wait_timeout_s = int(seconds_until_target + settings.mail_wait_timeout_s + _PLUGIN_SCHEDULE_POLL_BUFFER_S)
+            email = mail_client.wait_for_email(unique_message, since=since, timeout_s=wait_timeout_s)
             allure.attach(
                 f"from={email.from_!r}\ndate={email.date.isoformat()}\nsubject={email.subject!r}",
                 name="Найденное письмо",
                 attachment_type=allure.attachment_type.TEXT,
             )
             count = mail_client.count_matching(unique_message, since=since)
-            assert count == 1, (
-                f"Ожидалось РОВНО одно письмо для {group_name!r}, но найдено {count}"
-            )
+            assert count == 1, f"Ожидалось РОВНО одно письмо для {group_name!r}, но найдено {count}"
 
 
 @pytest.mark.skip(
@@ -1117,6 +1071,7 @@ def test_group_recipient_reminder_delivered_to_known_member(
 )
 def test_reminder_for_recipient_with_special_characters_in_name(case_id: str) -> None:
     """REMCL-1248 / REMCL-1249 / REMCL-1250 / REMCL-1251 / REMCL-1252 / REMCL-1253."""
+
 
 _WARNING_FLAG_CASES = {
     "REMCL-2734": "Reporter",
@@ -1194,9 +1149,7 @@ def test_remcl_2736_reminder_not_created_for_user_without_issue_access(
     with allure.step("Закрыть дропдаун"):
         recipients_modal.close_dropdown_by_clicking_outside()
     with allure.step("Проверить ошибку под полем с ОДНИМ именем и неактивную кнопку Create"):
-        expect(recipients_modal.access_error_locator()).to_contain_text(
-            first_name, timeout=10_000
-        )
+        expect(recipients_modal.access_error_locator()).to_contain_text(first_name, timeout=10_000)
         error_text = recipients_modal.access_error_text()
         assert not recipients_modal.is_create_enabled(), (
             f"Кнопка Create должна быть неактивна (текст ошибки: {error_text!r})"
@@ -1215,9 +1168,7 @@ def test_remcl_2736_reminder_not_created_for_user_without_issue_access(
         recipients_modal.close_dropdown_by_clicking_outside()
     with allure.step("Проверить ошибку под полем со ВСЕМИ четырьмя именами и неактивную кнопку Create"):
         for name in names[:4]:
-            expect(recipients_modal.access_error_locator()).to_contain_text(
-                name, timeout=10_000
-            )
+            expect(recipients_modal.access_error_locator()).to_contain_text(name, timeout=10_000)
         error_text = recipients_modal.access_error_text()
         assert not recipients_modal.is_create_enabled(), (
             f"Кнопка Create должна быть неактивна (текст ошибки: {error_text!r})"

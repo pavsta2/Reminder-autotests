@@ -7,8 +7,10 @@
 # ----------------------------------------------------------------------------
 # Переменные
 # ----------------------------------------------------------------------------
-PYTHON        ?= python
-PYTEST        ?= $(PYTHON) -m pytest
+UV            ?= uv
+UV_RUN        ?= $(UV) run
+PYTHON        ?= $(UV_RUN) python
+PYTEST        ?= $(UV_RUN) pytest
 ALLURE        ?= allure
 ALLURE_DIR    := allure-results
 JUNIT_XML     := report.xml
@@ -26,7 +28,7 @@ RESET  := \033[0m
 # Без этого make может решить, что цель — это файл, и пропустить её,
 # если файл с таким именем уже существует.
 # ----------------------------------------------------------------------------
-.PHONY: help test test-allure test-junit test-rtm allure-serve clean lint check-env
+.PHONY: help test test-allure test-junit test-rtm allure-serve clean lint check-env sync deps-add deps-update
 
 # ----------------------------------------------------------------------------
 # help — справка по всем целям (вызывается по умолчанию)
@@ -43,12 +45,43 @@ help:  ## Показать справку по доступным команда
 	@echo "  make test-rtm              # Полный цикл: тесты + загрузка в RTM + Allure"
 	@echo "  make test-allure           # Только тесты + Allure (без RTM)"
 	@echo "  make test MARKER=email     # Запустить только email-тесты"
+	@echo "  make sync                  # Синхронизировать зависимости из uv.lock"
+	@echo "  make deps-add PKG=pytest   # Добавить новую зависимость"
 	@echo ""
 
 # ----------------------------------------------------------------------------
 # Таргет по умолчанию — если вызвать просто `make`, покажет help
 # ----------------------------------------------------------------------------
 .DEFAULT_GOAL := help
+
+# ----------------------------------------------------------------------------
+# sync — синхронизация зависимостей (аналог pip install -r requirements.txt)
+# ----------------------------------------------------------------------------
+sync:  ## Синхронизировать окружение с pyproject.toml и uv.lock
+	@echo "$(CYAN)🔄 Синхронизация зависимостей через uv...$(RESET)"
+	$(UV) sync
+	@echo "$(GREEN)✅ Зависимости синхронизированы$(RESET)"
+
+# ----------------------------------------------------------------------------
+# deps-add — добавить новую зависимость
+# ----------------------------------------------------------------------------
+deps-add:  ## Добавить новую зависимость (использование: make deps-add PKG=pytest)
+	@if [ -z "$(PKG)" ]; then \
+		echo "$(YELLOW)⚠️  Укажи пакет: make deps-add PKG=имя_пакета$(RESET)"; \
+		exit 1; \
+	fi
+	@echo "$(CYAN)📦 Добавление зависимости $(PKG)...$(RESET)"
+	$(UV) add $(PKG)
+	@echo "$(GREEN)✅ Зависимость добавлена в pyproject.toml и uv.lock$(RESET)"
+
+# ----------------------------------------------------------------------------
+# deps-update — обновить зависимости
+# ----------------------------------------------------------------------------
+deps-update:  ## Обновить все зависимости до последних версий
+	@echo "$(CYAN)🔄 Обновление всех зависимостей...$(RESET)"
+	$(UV) lock --upgrade
+	$(UV) sync
+	@echo "$(GREEN)✅ Зависимости обновлены$(RESET)"
 
 # ----------------------------------------------------------------------------
 # check-env — проверка, что .env существует и основные переменные заданы
@@ -59,6 +92,7 @@ check-env:  ## Проверить, что окружение настроено
 	@echo "  ✅ .env найден"
 	@test -n "$$(grep -E '^JIRA_HOST=' .env)" || echo "$(YELLOW)  ⚠️  JIRA_HOST не задан в .env$(RESET)"
 	@test -n "$$(grep -E '^RTM_API_TOKEN=' .env)" || echo "$(YELLOW)  ⚠️  RTM_API_TOKEN не задан в .env (нужен для make test-rtm)$(RESET)"
+	@test -f uv.lock || echo "$(YELLOW)  ⚠️  uv.lock не найден. Запусти 'make sync' для создания.$(RESET)"
 	@echo ""
 
 # ----------------------------------------------------------------------------
@@ -101,7 +135,7 @@ test-rtm: check-env  ## Полный цикл: тесты + Allure + JUnit + з�
 	$(PYTEST) -m $(DEFAULT_MARKER) --alluredir=$(ALLURE_DIR) --junitxml=$(JUNIT_XML) -v
 	@echo ""
 	@echo "$(CYAN)📤 Шаг 2/3: Загрузка результатов в Deviniti RTM...$(RESET)"
-	$(PYTHON) -m $(RTM_SCRIPT)
+	$(UV_RUN) python -m $(RTM_SCRIPT)
 	@echo ""
 	@echo "$(CYAN)📈 Шаг 3/3: Открытие Allure-отчёта...$(RESET)"
 	$(ALLURE) serve $(ALLURE_DIR)
@@ -126,17 +160,17 @@ allure-report:  ## Сгенерировать статический HTML Allure
 # ----------------------------------------------------------------------------
 lint:  ## Запустить ruff и black для проверки кода
 	@echo "$(CYAN)🔍 Запуск ruff...$(RESET)"
-	$(PYTHON) -m ruff check .
+	$(UV_RUN) ruff check .
 	@echo "$(CYAN)🔍 Запуск black --check...$(RESET)"
-	$(PYTHON) -m black --check .
+	$(UV_RUN) black --check .
 
 # ----------------------------------------------------------------------------
 # format — автоформатирование кода
 # ----------------------------------------------------------------------------
 format:  ## Автоформатировать код через ruff и black
 	@echo "$(CYAN)🔧 Форматирование кода...$(RESET)"
-	$(PYTHON) -m ruff check --fix .
-	$(PYTHON) -m black .
+	$(UV_RUN) ruff check --fix .
+	$(UV_RUN) black .
 
 # ----------------------------------------------------------------------------
 # clean — очистка временных файлов

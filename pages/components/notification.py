@@ -53,6 +53,7 @@ ReminderModal.invalid_url_error_text() — с одинаковым угадыв�
 наблюдался. count()/dismiss_all() перебирают известные типы; чтение
 заголовка/тела берёт .first — для конкретного флага ищите по тексту тела.
 """
+
 from __future__ import annotations
 
 import re
@@ -68,9 +69,7 @@ _KNOWN_KINDS: tuple[str, ...] = (
     FLAG_KIND_ERROR,
     FLAG_KIND_WARNING,
 )
-_KNOWN_KINDS_RE = re.compile(
-    r"^(?:" + "|".join(_KNOWN_KINDS) + r")$", re.IGNORECASE
-)
+_KNOWN_KINDS_RE = re.compile(r"^(?:" + "|".join(_KNOWN_KINDS) + r")$", re.IGNORECASE)
 
 _DISMISS_BUTTON_NAME = re.compile(r"^Dismiss$", re.IGNORECASE)
 
@@ -99,11 +98,7 @@ class Notification:
 
     def _icon(self, kind: str | None) -> Locator:
         """Иконка флага: role="img" + aria-label с типом. None → любой известный."""
-        name = (
-            re.compile(rf"^{re.escape(kind)}$", re.IGNORECASE)
-            if kind
-            else _KNOWN_KINDS_RE
-        )
+        name = re.compile(rf"^{re.escape(kind)}$", re.IGNORECASE) if kind else _KNOWN_KINDS_RE
         return self.page.get_by_role("img", name=name)
 
     def locator(self, kind: str | None = None) -> Locator:
@@ -131,27 +126,19 @@ class Notification:
         return self.locator(kind).first.locator("div[aria-hidden]").last
 
     def _dismiss_button(self, kind: str | None = None) -> Locator:
-        return self.locator(kind).first.get_by_role(
-            "button", name=_DISMISS_BUTTON_NAME
-        )
+        return self.locator(kind).first.get_by_role("button", name=_DISMISS_BUTTON_NAME)
 
     # --- Состояние ---
 
-    def is_visible(
-        self, kind: str | None = None, timeout_ms: int = DEFAULT_TIMEOUT_MS
-    ) -> bool:
+    def is_visible(self, kind: str | None = None, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> bool:
         """Виден ли флаг указанного типа (или любой из известных)."""
         try:
-            self.locator(kind).first.wait_for(
-                state="visible", timeout=timeout_ms
-            )
+            self.locator(kind).first.wait_for(state="visible", timeout=timeout_ms)
             return True
         except Exception:
             return False
 
-    def wait_for(
-        self, kind: str | None = None, timeout_ms: int = DEFAULT_TIMEOUT_MS
-    ) -> bool:
+    def wait_for(self, kind: str | None = None, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> bool:
         """Ждёт появления флага. Вызывать СРАЗУ после действия (п.6)."""
         return self.is_visible(kind=kind, timeout_ms=timeout_ms)
 
@@ -199,9 +186,7 @@ class Notification:
         несколько.
         """
         locator = (
-            self.page.get_by_text(text)
-            if isinstance(text, re.Pattern)
-            else self.page.get_by_text(text, exact=False)
+            self.page.get_by_text(text) if isinstance(text, re.Pattern) else self.page.get_by_text(text, exact=False)
         )
         try:
             locator.first.wait_for(state="visible", timeout=timeout_ms)

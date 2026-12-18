@@ -16,6 +16,7 @@
 - В .env заданы: RTM_API_TOKEN, RTM_API_BASE_URL, RTM_PROJECT_KEY.
 - Токен должен иметь scope "Automation" (см. README / Project Instructions).
 """
+
 from __future__ import annotations
 
 import logging
@@ -72,10 +73,7 @@ def upload_to_rtm() -> None:
 
     # Endpoint импорта результатов. Базовый URL зависит от data residency
     # (rtm-us / rtm-eu / rtm-agc) — см. Apps → RTM → … → REST API authentication.
-    url = (
-        f"{settings.rtm_api_base_url.rstrip('/')}"
-        "/api/v2/automation/import-test-results"
-    )
+    url = f"{settings.rtm_api_base_url.rstrip('/')}/api/v2/automation/import-test-results"
 
     # Имя Test Execution, которое RTM создаст в Jira.
     execution_name = f"Automated Execution - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
@@ -97,33 +95,18 @@ def upload_to_rtm() -> None:
         }
 
         logger.info(f"Отправка результатов в Deviniti RTM ({url})...")
-        logger.info(
-            f"  projectKey={settings.rtm_project_key}, "
-            f"reportType=JUNIT, name={execution_name!r}"
-        )
+        logger.info(f"  projectKey={settings.rtm_project_key}, reportType=JUNIT, name={execution_name!r}")
 
         try:
-            response = requests.post(
-                url, headers=headers, files=files, data=data, timeout=60
-            )
+            response = requests.post(url, headers=headers, files=files, data=data, timeout=60)
             response.raise_for_status()
 
             # API возвращает taskId (строка или JSON с taskId внутри).
             # Точный формат ответа зависит от версии RTM — логируем как есть.
             task_id = response.text.strip().strip('"')
-            logger.info(
-                f"✅ Задача импорта успешно создана в RTM. "
-                f"Task ID: {task_id}"
-            )
-            logger.info(
-                f"Test Execution появится в проекте "
-                f"{settings.rtm_project_key} через несколько секунд."
-            )
-            logger.info(
-                f"Ссылка на проект: "
-                f"{settings.jira_host}/projects/{settings.rtm_project_key}/"
-                f"test-executions"
-            )
+            logger.info(f"✅ Задача импорта успешно создана в RTM. Task ID: {task_id}")
+            logger.info(f"Test Execution появится в проекте {settings.rtm_project_key} через несколько секунд.")
+            logger.info(f"Ссылка на проект: {settings.jira_host}/projects/{settings.rtm_project_key}/test-executions")
 
             # Примечание: при желании здесь можно добавить цикл опроса
             # статуса импорта через GET /api/v2/automation/import-status/{task_id},

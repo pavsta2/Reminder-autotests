@@ -103,10 +103,7 @@ def main() -> None:
     print(f"Всего писем в этой папке (без фильтра): {snapshot.total_messages!r}")
     print("Последние письма (RAW Date-заголовок, без парсинга):")
     if not snapshot.latest:
-        print(
-            "  (папка пуста или снимок не удалось получить — см. "
-            "предупреждение выше, если оно было)"
-        )
+        print("  (папка пуста или снимок не удалось получить — см. предупреждение выше, если оно было)")
     for info in snapshot.latest:
         print(f"  subject={info.subject!r}")
         print(f"    date_str (RAW)={info.date_str!r}")
@@ -117,9 +114,7 @@ def main() -> None:
     subjects = client.list_recent_subjects(since, limit=20, folder=args.folder)
 
     folder_label = args.folder or "INBOX"
-    print(
-        f"Письма в {folder_label!r} с {since.isoformat()} (по часам этой машины, UTC):"
-    )
+    print(f"Письма в {folder_label!r} с {since.isoformat()} (по часам этой машины, UTC):")
     if not subjects:
         print(
             "  (ничего не найдено за это окно — сравните с 'последние "
