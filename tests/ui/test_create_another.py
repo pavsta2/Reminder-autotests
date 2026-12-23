@@ -220,11 +220,12 @@ class TestCreateAnotherBehavior:
     @pytest.mark.functional
     @pytest.mark.parametrize("case_id", ["REMCL-1346", "REMCL-1347", "REMCL-1349", "REMCL-1036"])
     def test_form_stays_open_and_resets_when_checked(
-        self, page: Page, reminder_modal: ReminderModal, case_id: str
+        self, page: Page, reminder_modal: ReminderModal, case_id: str, settings
     ) -> None:
         """
         REMCL-1346: форма не закрывается после Create.
-        REMCL-1347: все поля сбрасываются до дефолтных значений.
+        REMCL-1347: все поля сбрасываются до дефолтных значений (Recipients = текущий пользователь,
+                    When = Specific date, Message пуст).
         REMCL-1349: состояние чекбокса 'Create another' сохраняется.
         REMCL-1036 — ДУБЛЬ по смыслу (форма открывается снова в дефолтном виде),
                      второй тег, а не копия теста.
@@ -241,10 +242,31 @@ class TestCreateAnotherBehavior:
         with allure.step("REMCL-1346/1036: форма New Reminder остаётся открытой"):
             expect(modal.frame.locator("h2", has_text="New reminder")).to_be_visible(timeout=5_000)
 
-        with allure.step("REMCL-1347/1036: поля формы сброшены до значений по умолчанию"):
+        with allure.step("REMCL-1347/1036: поле Message сброшено до пустого значения"):
             message_text = modal.get_message_text()
             assert not message_text or message_text.strip() == "", (
                 f"Поле Message не было сброшено, осталось: {message_text!r}"
+            )
+
+        with allure.step("REMCL-1347: поле Recipients сброшено до дефолтного значения (текущий пользователь)"):
+            # По умолчанию Recipients содержит тег текущего пользователя (создателя ремайндера)
+            selected_tags = modal.selected_tags()
+            assert len(selected_tags) == 1, (
+                f"Ожидался ровно 1 тег в Recipients (текущий пользователь), "
+                f"найдено: {len(selected_tags)}: {selected_tags}"
+            )
+            # Проверяем, что тег соответствует текущему пользователю
+            if settings.jira_user_display_name:
+                assert selected_tags[0] == settings.jira_user_display_name, (
+                    f"Ожидался тег текущего пользователя '{settings.jira_user_display_name}', "
+                    f"найден: '{selected_tags[0]}'"
+                )
+
+        with allure.step("REMCL-1347: поле When сброшено до дефолтного значения 'Specific date'"):
+            # Проверяем, что выбран "Specific date" (дефолтное значение)
+            when_value = modal.get_when_value()
+            assert when_value == "Specific date", (
+                f"Поле When не было сброшено до 'Specific date', текущее значение: {when_value!r}"
             )
 
         with allure.step("REMCL-1349: состояние чекбокса 'Create another' сохраняется (остаётся Checked)"):

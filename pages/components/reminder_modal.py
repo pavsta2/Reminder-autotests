@@ -5,202 +5,201 @@ ReminderModal — модалка "New reminder" (создание ремайнд
 Покрывает: Recipients, Message/submit, Date & time, ошибку про получателей без
 доступа к задаче, блок When (+ Repeat и настройки повторения), Privacy
 (+ Allow edit), Linked item (+ Condition/JQL).
-============================================================================
 ИСТОРИЯ И НАХОДКИ (сохранять при рефакторинге)
 ИСПРАВЛЕНО (2026-11-13, раунд 1 — НЕВЕРНЫЙ, оставлен для истории): по DevTools
-был сделан вывод, что модалка рендерится MUI-формой прямо в хост-документе, без
-iframe и без role="dialog". Это сломало wait_until_ready.
+был сделан вывод, что модалка рендерится MUI-формой пр ямо в хост-документе, без
+iframe и без role= "dialog ". Это сломало wait_until_ready.
 ИСПРАВЛЕНО (2026-11-13, раунд 2 — актуальная версия): проверка через
 page.pause() в сессии автотеста показала, что раунд 1 сделан с консолью
-DevTools, переключённой ВНУТРЬ iframe модалки. В TOP-контексте заголовка
-"New reminder" среди h2 нет; два iframe с одинаковым title="Embedded app
-content for <extension_id>" — панель и модалка; цепочка предков крупного:
-iframe -> div-обёртки -> section[role="dialog"] -> div.atlaskit-portal ->
-body#jira.adg3. role="dialog" ЕСТЬ, он оборачивает iframe, а не форму.
-self.frame = page.get_by_role("dialog").frame_locator("iframe").
+DevToo ls, переключённой ВНУТРЬ iframe модалки. В TOP-контексте заголовка
+ "New reminder " среди h2 нет; два iframe с одинаковым title= "Embedded app
+content for  <extension_id > " — панель и модалка; цепочка предков крупного:
+iframe -> div-обёртки -> section[role= "dialog "] -> div.atlaskit-portal ->
+body#jira.adg3. role= "dialog " ЕСТЬ, он оборачивает iframe, а не форму.
+self.frame = page.get_by_role("dialog ").frame_locator("iframe ").
 Различать iframe панели и модалки — по контейнеру, не по title.
 --- Recipients ---
-Custom multi-select, группировка по секциям ("Users", "Groups", при правах —
-видимо и "Roles"). Поиск серверный: "Loading...", затем опции или
-"No recipients found". По умолчанию в поле тег текущего пользователя.
-Тексты подтверждены: placeholder "Type to search users or groups…"; tooltip
-"If you have the necessary permissions, you can select Jira groups or roles";
-валидация "At least one recipient should be selected"; "No recipients found".
+Custom multi-select, группировка по секциям ( "Users ",  "Groups ", при правах —
+видимо и  "Roles "). Поиск серверный:  "Loading... ", затем опции или
+ "No recipients found ". По умолчанию в поле тег текущего пользователя.
+Тексты подтверждены: placeholder  "Type to search users or groups… "; tooltip
+ "If you have the necessary permissions, you can select Jira groups or roles ";
+валидация  "At least one recipient should be selected ";  "No recipients found ".
 Поведение: chips с кнопкой удаления; при опустошении — ошибка и Create
-disabled; повторный клик по опции СНИМАЕТ выбор; в "Users" первыми Assignee и
-Reporter, в "Groups" — Watchers; поиск регистронезависимый, фильтрует секции.
+disabled; повторный клик по опции СНИМАЕТ выбор; в  "Users " первыми Assignee и
+Reporter, в  "Groups " — Watchers; поиск регистронезависимый, фильтрует секции.
 ОПРОВЕРГНУТО (2026-11-16): ArrowDown+Enter на пустом нефильтрованном списке
 не отмечает ни одной строки.
-ТЕХНИЧЕСКИЙ РИСК: порядок нефильтрованного списка не алфавитный; секция
-"Roles" на CPR1 не появилась; role/name иконки-тултипа и кнопки очистки
+ТЕХНИЧЕСКИЙ РИСК : порядок нефильтрованного списка не алфавитный; секция
+ "Roles " на CPR1 не появилась; role/name иконки-тултипа и кнопки очистки
 целиком не подтверждены через accessibility tree.
-ИСПРАВЛЕНО (2026-11-14): звёздочка ВНУТРИ <label>, textContent = "Recipients *".
-exact=True не совпадал, exact=False цеплял "No recipients found" → regex с
+ИСПРАВЛЕНО (2026-11-14): звёздочка ВНУТРИ  <label >, textContent =  "Recipients * ".
+exact=True не совпадал, exact=False цеплял  "No recipients found " → regex с
 якорями.
-ИСПРАВЛЕНО (2026-11-15): тег — MUI Chip, внешний div сам role="button" с именем
+ИСПРАВЛЕНО (2026-11-15): тег — MUI Chip, внешний div сам role= "button " с именем
 тега; прежний локатор кликал ПО ЧИПУ. remove_tag() ищет чип по точному тексту и
 кликает вложенную кнопку.
 ТЕХНИЧЕСКИЙ РИСК (2026-11-25): _options_listbox ищется как
-frame.get_by_role("listbox") без скоупа. При открытом попапе Condition в iframe
+fram e.get_by_role("listbox ") без скоупа. При открытом попапе Condition в iframe
 появляется ЕЩЁ ОДИН listbox — автокомплит JQL
-(data-testid="jql-editor-autocomplete"). В этом состоянии option()/select()
+(data-testid= "jql-editor-autocomplete "). В этом состоянии option()/select()
 для Recipients могут дать strict-mode violation. Тесты ОБЯЗАНЫ закрывать
 попап Condition перед работой с Recipients.
 --- Message / submit ---
 fill_message() делегирует в MessageEditor (Quill,
-div.ql-editor[role="textbox"][aria-labelledby="reminder-message-label"]).
-ИСПРАВЛЕНО (2026-11-16): get_by_role("textbox") без уточнения матчил и input
+div.ql-editor[role= "textbox "][aria-labelledby= "reminder-message-label "]).
+ИСПРАВЛЕНО (2026-11-16): get_by_role("textbox ") без уточнения матчил и input
 Recipients (implicit role) → strict mode violation; исправлено анкеровкой.
-submit() после клика best-effort ждёт закрытия модалки (гонка со спиннером).
+submit() после клика best-effort ждёт закрытия модалки (гонка со спиннеро м).
 ИСПРАВЛЕНО (2026-11-24): is_message_length_error_visible() перенесён в блок
-Message; добавлена MESSAGE_LENGTH_ERROR_TEXT (REMCL-1031: ввод >255 больше НЕ
+Message; добавлена MESSAGE_LENGTH_ERROR_TEXT (REMCL-1031: ввод  >255 больше НЕ
 блокируется, появляется ошибка и Create деактивируется).
 ВАЖНО (2026-11-25): обязательность Message зависит от типа привязки — при
-"Work item" необязателен, при "Link" ОБЯЗАТЕЛЕН, без него Create задизейблена.
---- Date & time ---
-Значение "DD/Mon/YY HH:MM"; поле НЕ редактируется с клавиатуры — только клики
+ "Work item " необязателен, при  "Link " ОБЯЗАТЕЛЕН, без него Create задизейблена.
+--- Date  & time ---
+Значение  "DD/Mon/YY HH:MM "; поле НЕ редактируется с клавиатуры — только клики
 по попапу; минуты ТОЛЬКО с шагом 5. select_minute()/set_specific_datetime()
-бросают ValueError на невалидной минуте, а не округляют молча.
-ИСПРАВЛЕНО (2026-11-23): контейнер data-testid="when-specific-date", кнопки
-aria-label="Choose date"/"Clear".
-ИСПРАВЛЕНО (2026-11-23, живой прогон): реальное сообщение "Date & time can't be
-empty" БЕЗ точки в конце (в кейсах — с точкой). Точка опциональна, пробелы
+бросают ValueError на невалидной минуте, а не округ ляют молча.
+ИСПРАВЛЕНО (2026-11-23): контейнер data-testid= "when-specific-date ", кнопки
+aria-label= "Choose date "/ "Clear ".
+ИСПРАВЛЕНО (2026-11-23, живой прогон): реальное сообщение  "Date  & time can't be
+empty " БЕЗ точки в конце (в кейсах — с точкой). Точка опциональна, пробелы
 заменены на пробельные классы. То же для сообщения о прошедшем времени.
-ИСПРАВЛЕНО (2026-11-23, живой прогон): поле — <input>, text_content() всегда
+ИСПРАВЛЕНО (2026-11-23, живой прогон):  поле —  <input >, text_content() всегда
 пуст → date_time_field_text() использует input_value().
 ТЕХНИЧЕСКИЙ РИСК: role/name ячеек календаря и пунктов списков угаданы;
-пересечение текстов "00"/"05"/"10"/"15"/"20" между списками не проверено;
+пересечение текстов  "00 "/ "05 "/ "10 "/ "15 "/ "20 " между списками не проверено;
 смена месяца не реализована.
 --- Ошибка про доступ к задаче (REMCL-2736) ---
-ИСПРАВЛЕНО (2026-11-19): апостроф в "don't" на форме типографский (U+2019) →
-regex с "." вместо апострофа + IGNORECASE.
+ИСПРАВЛЕНО (2026-11-19): апостроф в  "don't " на форме типографский (U+2019) →
+regex с  ". " вместо апострофа + IGNORECASE.
 ИСПРАВЛЕНО (2026-11-19): при добавлении нескольких получателей React
 переотрисовывает текст; однократный снимок ловил переходное состояние →
-access_error_locator() для auto-retrying expect().
+access _error_locator() для auto-retrying expect().
 --- Блок When (+ Repeat) ---
 Реализован ВНУТРИ класса (решение пользователя 2026-11-23). data-testid
-"when-specific-date"/"when-repeat"; поле When — по лейблу + role="combobox".
+ "when-specific-date "/ "when-repeat "; поле When — по лейблу + role= "combobox ".
 ИСПРАВЛЕНО (2026-11-24): is_when_dropdown_open() проверял listbox Recipients
 вместо When → переписан на aria-expanded.
-НАБЛЮДЕНИЕ (2026-11-23): один Space открывает дропдаун со всеми опциями;
-второй Space вводит пробел → "No options" (корректное поведение формы).
-Настройки повторения: data-testid "repeat-ends"/"repeat-end-date", Frequency
-по inputmode="numeric".
+НАБЛЮДЕНИЕ (2026-11-23): один Space открывает дропдаун со  всеми опциями;
+второй Space вводит пробел →  "No options " (корректное поведение формы).
+Настройки повторения: data-testid  "repeat-ends "/ "repeat-end-date ", Frequency
+по inputmode= "numeric ".
 --- Privacy ---
 Появляется ТОЛЬКО когда среди Recipients есть кто-то кроме создателя.
 ИСПРАВЛЕНО (2026-11-24, живой прогон): текст тултипа лежит в aria-label на
-<span>-обёртке иконки; отдельного role="tooltip" при hover НЕ появляется →
+ <span >-обёртке иконки; отдельного role= "tooltip " при hover НЕ появляется →
 читаем aria-label, hover оставлен фоллбеком.
 --- Allow edit (2026-11-27, по разметке обоих состояний) ---
-ДОБАВЛЕНО для блока кейсов "Creation - Allow edit (v.2.X.X)"
+ДОБАВЛЕНО для блока кейсов  "Creation - Allow edit (v.2.X.X) "
 (REMCL-1019/1020/1333-1338).
 НАХОДКА 1: тултип — в атрибуте aria-label на КОНТЕЙНЕРЕ
-<span data-testid="allow-edit-toggle">, а не в отдельном role="tooltip":
+ <span data-testid= "allow-edit-toggle " >, а не в отдельном role= "tooltip ":
 Privacy = Public (тоггл disabled) →
-aria-label="Editing of public reminders is controlled by project-level
-permissions." (дословно текст REMCL-1020);
-Privacy = Private (тоггл активен) → aria-label="" (ПУСТОЙ).
+aria-label= "Editing of public reminders is controlled by project-level
+permissions. " (дословно текст REMCL-1020);
+Privacy = Private (тоггл активен) → aria-label= " " (ПУСТОЙ).
 Тот же паттерн, что у Privacy-тултипа (2026-11-24): hover не нужен, читаем
 атрибут. Пустота атрибута в активном состоянии — сама по себе проверяемый
-факт ("тултип только в неактивном состоянии").
-НАХОДКА 2: <label>Allow edit</label> НЕ имеет атрибута for/htmlFor, т.е. НЕ
-связан с чекбоксом программно. get_by_label("Allow edit") НЕ найдёт input —
-единственный путь к чекбоксу через контейнер data-testid="allow-edit-toggle"
+факт ( "тултип только в неактивном состоянии ").
+НАХОДКА 2:  <label >Allow edit </label > НЕ имеет атрибута for/htmlFor, т.е. НЕ
+связан с чекбоксом программно. get_by_label("Allow edit ") НЕ найдёт input —
+единственный путь к чекбоксу через контейнер data-testid= "allow-edit-toggle "
 (приоритет №1). Сам input — визуально скрытый MUI Switch input (opacity:0),
 но для Playwright он VISIBLE (ненулевой bounding box) и кликабельный.
-НАХОДКА 3: признаки disabled разложены по ДВУМ уровням:
-на родителе input (span.MuiSwitch-switchBase) — aria-disabled="true",
-tabindex="-1", класс Mui-disabled;
+НАХОДКА 3: признаки disabled раз ложены по ДВУМ уровням:
+на родителе input (span.MuiSwitch-switchBase) — aria-disabled= "true ",
+tabindex= "-1 ", класс Mui-disabled;
 на самом input — атрибут disabled.
 Проверять нужно оба; allow_edit_switch_base_locator() отдаёт родителя
-структурно (xpath=.. от найденного input), без опоры на MUI-класс.
+структурно (xpath=.. от найденного input), без опоры  на MUI-класс.
 ЛОВУШКА ВЗАИМОДЕЙСТВИЯ: обычный toggle_allow_edit() кликает чекбокс; на
 disabled-элементе Playwright auto-waiting ждёт enabled до дефолтных 30с и
-тест виснет. Для доказательства "недоступен для взаимодействия" (REMCL-1335)
+тест виснет. Для до казательства  "недоступен для взаимодействия " (REMCL-1335)
 добавлен try_toggle_allow_edit() — best-effort клик с КОРОТКИМ таймаутом,
 возвращает bool, не бросает.
 --- Linked item ---
-НАХОДКА 1 (2026-11-25): при создании из задачи поле задачи предзаполнено И
+НАХОДКА 1 (2026-11-25): при создании из за дачи поле задачи предзаполнено И
 ЗАБЛОКИРОВАНО. РЕШЕНИЕ ПОЛЬЗОВАТЕЛЯ (2026-11-25): REMCL-1046/1053/1054/1055
-отложены до реализации открытия формы НЕ из задачи; факт блокировки закреплён
+отложены до реализации открытия формы НЕ из задачи; факт блокировки зак реплён
 тестом-стражем.
-ИСПРАВЛЕНО (2026-11-25): обёртку <span data-testid="condition-button-disabled">
+ИСПРАВЛЕНО (2026-11-25): обёртку  <span data-testid= "condition-button-disabled " >
 в актуальной сборке убрали — локатор по префиксу testid не находил ничего.
-Кнопка Condition ищется по роли + accessible name ("Condition").
-aria-haspopup="dialog" в одиночку НЕ годится — тот же атрибут у "Choose date".
+Кнопка Condition ищется по роли + accessible name ( "Condition ").
+aria-haspopup= "dialog " в одиночку НЕ годится — тот же атрибут у  "Choose date ".
 --- Condition / JQL: попап ---
 Подтверждено разметкой окна (2026-11-25):
-контейнер — <div role="dialog" aria-label="Condition"> ВНУТРИ того же iframe;
+контейнер —  <div role= "dialog " aria-label= "Condition " > ВНУТРИ того же iframe;
 поле JQL — Atlaskit JQL-editor на ProseMirror:
- <div contenteditable="true" data-testid="jql-editor-input" role="combobox"
-aria-label="JQL query" class="ProseMirror"><p><br></p></div>
+<div contenteditable= "true " data-testid= "jql-editor-input " role= "combobox "
+aria-label= "JQL query " class= "ProseMirror " > <p > <br > </p > </div >
 → input_value() на нём БРОСАЕТ ошибку, значение читается text_content();
-плейсхолдера "Enter valid JQL" на форме НЕТ; вместо него подсказка
-"Enter to add a new line" и примечание role="note";
-маркер валидации — data-testid="jql-validation-tooltip";
-автокомплит — data-testid="jql-editor-autocomplete" с <ul role="listbox">.
+плейсхолдера  "Enter valid JQL " на форме НЕТ; вместо него подсказка
+ "Enter to add a new line " и примечание role= "note ";
+маркер валидации — data-testid= "jql-validation-tooltip ";
+автокомплит — data-testid= "jql-editor-autocomplete " с  <ul role= "listbox " >.
 ИСПРАВЛЕНО (2026-11-27, по решению пользователя — пересматривает решение от
-2026-11-25): требование про ПХ "Enter valid JQL" УДАЛЕНО из тест-кейсов,
+2026-11-25): требование про ПХ  "Enter valid JQL " УДАЛЕНО из тест-кейсов,
 соответствующий тест-расхождение удалён пользователем. Константа
 JQL_PLACEHOLDER_TEXT убрана, get_jql_placeholder() оставлен ТОЛЬКО как
-диагностика (см. его докстринг) — это не забытый TODO, а осознанный разворот.
+диагностика (см. е го докстринг) — это не забытый TODO, а осознанный разворот.
 ИСПРАВЛЕНО (2026-11-25, по падению test_invalid_jql_disables_create — три
 независимые причины, все три исправлены):
-ГОНКА СОСТОЯНИЯ Create. Валидация JQL асинхронная (в попапе есть
-role="status" aria-live="polite" и jql-validation-tooltip), Create
+ГОНК А СОСТОЯНИЯ Create. Валидация JQL асинхронная (в попапе есть
+role= "status " aria-live= "polite " и jql-validation-tooltip), Create
 дизейблится не в тот же тик. Одноразовый is_create_enabled() ловил
-"ещё активна" → добавлен create_button_locator() для auto-retrying
+ "ещё активна " → добавлен create_button_locator() для auto-retrying
 expect(...).to_be_disabled().
 Escape ОТМЕНЯЛ ЧЕРНОВИК. close_condition() теперь сначала клик ВНЕ попапа
-(до двух попыток), Escape — только последний резерв.
+(до двух попыток), Es cape — только последний резерв.
 insert_text() НЕ ШЛЁТ КЛАВИАТУРНЫХ СОБЫТИЙ. fill_jql() переведён на
 press_sequentially() с задержкой JQL_TYPING_DELAY_MS.
-ТЕХНИЧЕСКИЙ РИСК (остался): committing-способ закрытия попапа Condition по
-разметке не определить (кнопок Save/Close внутри нет) — порядок "клик вне,
-потом Escape" обоснованная гипотеза. Содержимое jql-validation-tooltip при
+ТЕХНИЧЕСКИЙ РИСК (остался) : committing-способ закрытия попапа Condition по
+разметке не определить (кнопок Save/Close внутри нет) — порядок  "клик вне,
+потом Escape " обоснованная гипотеза. Содержимое jql-validation-tooltip при
 невалидном JQL не снято.
 --- Frequency (2026-11-28, по разметке модалки при Repeat=On) ---
-ДОБАВЛЕНО для блока кейсов "Creation - Frequency (v.2.X.X)"
+ДОБАВЛЕНО для блока кейсов "Creation - Frequency (v.2.X.X) "
 (REMCL-1197..REMCL-1246, 48 кейсов).
 НАХОДКА 1 (локатор единицы повторения): Unit dropdown — стандартный MUI
-Autocomplete БЕЗ data-testid. Единственный устойчивый способ — фильтрация
+Autocomplete БЕЗ data-testid. Единственный устойчивый способ — фильтр ация
 input[role='combobox'] по regex значений day(s)|week(s)|month(s)|year(s),
 т.к. это единственный combobox в форме с такими значениями (остальные
-combobox'ы — When, Linked type, Privacy, Recipients — имеют другие значения).
+combobox'ы — When, Linked type,  Privacy, Recipients — имеют другие значения).
 НАХОДКА 2 (Days of the week): контейнер блока не имеет data-testid.
-Локализуется через label "Days of week" + подъём на родительский
+Локализуется через label  "Days of week " + подъём на родительский
 div.MuiBox-root через ancestor-xpath. Сами чекбоксы — стандартные MUI,
-input type="checkbox" внутри span.MuiCheckbox-root, текст дня ("Mon", "Tue"
-и т.д.) в соседнем <label>. Playwright находит их через
-get_by_role("checkbox", name="Mon") — работает без дополнительных скоупов.
-НАХОДКА 3 (валидация числового поля): поле имеет inputmode="numeric" и
-pattern="[0-9]*". Метод fill() на нём нестабилен (React может не
+input type= "checkbox " внутри span.MuiCheckbox-root, текст дня ( "Mon ",  "Tue "
+и т.д.) в соседнем  <label >. Playwright находит их через
+get_by_role("checkbox ", name= "Mon ") — работает без дополнительных скоупов.
+НАХОДКА 3 (валидация числового поля): поле имеет inputmode= "numeric " и
+pattern= "[0-9]* ". Метод fill() на нём нестабилен (React может не
 зарегистрировать событие). Рабочий паттерн ввода: click → ControlOrMeta+A →
-Delete → press_sequentially() → blur (клик по заголовку формы). Без blur
-валидация (сброс к "1" при невалидном вводе) не срабатывает.
+Delete → press_sequentially() → blur (клик по заголовк у формы). Без blur
+валидация (сброс к  "1 " при невалидном вводе) не срабатывает.
 НАХОДКА 4 (сброс состояния): при выключении и повторном включении тоггла
-Repeat весь блок Frequency (включая Ends, End date, Days of the week)
+Repeat весь блок Frequency (включая Ends, End date, Days of the wee k)
 полностью пересоздаётся/сбрасывается к дефолтам (1, day(s), Ends=Off).
 Тесты, проверяющие сброс, ОБЯЗАНЫ включать wait_for_timeout(300) между
-переключениями — иначе анимация скрытия/показа DOM не успевает завершиться,
+переключениями — иначе анимация скр ытия/показа DOM не успевает завершиться,
 и assert'ы ловят промежуточное состояние.
 НАХОДКА 5 (защита от пустого выбора): последний отмеченный чекбокс в Days
-of the week НЕ снимается — React автоматически возвращает его в Checked.
+of the week НЕ снимаетс я — React автоматически возвращает его в Checked.
 Это защита от пустого выбора, подтверждённая живым прогоном (REMCL-1233).
 ТЕХНИЧЕСКИЙ РИСК (не снят): позиционные проверки (REMCL-1200/1204/1209)
 через bounding_box() чувствительны к смене макета. Координаты прикладываются
 к Allure ДО ассертов — при расхождении это видно сразу из отчёта.
-НАХОДКА 6 (очистка End date, 2026-11-30): поле End date — это MUI DatePicker
+НАХОДКА 6 (очистка En d date, 2026-11-30): поле End date — это MUI DatePicker
 с СЕГМЕНТИРОВАННЫМ вводом (DD/MMM/YY). Каждый сегмент — независимая
-редактируемая область. Обычные методы очистки НЕ работают:
-  - Ctrl+A → Delete: не выделяет все сегменты сразу
-  - fill(""): React не регистрирует изменение, т.к. значение приходит
-    посегментно через keyboard events
-  - JavaScript el.value='': обходит React-контроль, поле визуально
-    остаётся заполненным
-Рабочий способ очистки — посегментный: клик по полю → Delete×2 очищает DD →
+редактируемая область. Обычные методы очистки НЕ работаю т:
+- Ctrl+A → Delete: не выделяет все сегменты сразу
+- fill(" "): React не регистрирует изменение, т.к. значение приходит
+посегментно через keyboard events
+- JavaScript el.value='': обходит React-контроль, поле визуально
+остаётся заполненным
+ Рабочий способ очистки — посегментный: клик по полю → Delete×2 очищает DD →
 ArrowRight → Delete очищает MMM → ArrowRight → Delete очищает YY → blur.
-Каждый Space после ArrowRight активирует редактирование сегмента и сразу
+Каждый Space после ArrowRight а ктивирует редактирование сегмента и сразу
 очищает его (сегмент превращается в placeholder DD/MMM/YY).
 """
 
@@ -208,16 +207,24 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from typing import ClassVar
 
 from playwright.sync_api import FrameLocator, Locator, Page
 
+from config.logger import get_logger
 from pages.components.message_editor import MessageEditor
 from pages.components.notification import FLAG_KIND_ERROR, Notification
+from utils.time_helpers import (
+    format_form_date,
+    format_form_datetime,
+    parse_form_date,
+    parse_form_datetime,
+)
 
 from .send_as_comment import SendAsCommentComponent
 
 DIALOG_HEADING_RE = re.compile(r"^New reminder$")
-DATE_TIME_LABEL_RE = re.compile(r"^Date & time\s*\*?\s*$")
+DATE_TIME_LABEL_RE = re.compile(r"^Date\s*&\s*time\s*\*?\s*$")
 RECIPIENTS_LABEL_RE = re.compile(r"^Recipients\s*\*?\s*$")
 PLACEHOLDER_RE = re.compile(r"Type to search users or groups", re.IGNORECASE)
 PLACEHOLDER_TEXT = "Type to search users or groups…"
@@ -240,10 +247,23 @@ WHEN_OPTION_BEFORE_DUE_DATE = "Before Due Date"
 WHEN_OPTION_AFTER_DUE_DATE = "After Due Date"
 WHEN_LABEL_RE = re.compile(r"^When\s*\*?\s*$")
 DATE_TIME_EMPTY_ERROR_RE = re.compile(r"Date\s*&\s*time\s+can.t\s+be\s+empty.?", re.IGNORECASE)
-DATE_TIME_PAST_ERROR_RE = re.compile(r"Selected\s+date\s&\s*time\s+can.t\s+be\s+in\s+the\s+past.?", re.IGNORECASE)
+DATE_TIME_PAST_ERROR_RE = re.compile(r"Selected\s+date\s*&\s*time\s+can.t\s+be\s+in\s+the\s+past.?", re.IGNORECASE)
 
 # --- Настройки повторения ---
 REPEAT_FREQUENCY_LABEL = "Frequency"
+# --- Days of the week / календарь (добавлено 2026-12-21 для REMCL-1238) ---
+# Label блока дней недели встречается в двух формулировках ("Days of week" и
+# "Days of the week") — regex принимает обе, чтобы тест не падал из-за артикля.
+_DAYS_OF_WEEK_LABEL_RE = re.compile(r"^Days of (the )?week$", re.IGNORECASE)
+
+# Заголовок месяца в попапе календаря: "December 2026" / "Dec 2026".
+_CALENDAR_MONTH_TO_NUM: dict[str, int] = {
+    name: num
+    for num, name in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"),
+        start=1,
+    )
+}
 
 # --- Message ---
 MESSAGE_LENGTH_ERROR_TEXT = "Message must not exceed 255 characters"
@@ -303,6 +323,8 @@ class ReminderModal:
 
     def __init__(self, page: Page) -> None:
         self.page = page
+        self.log = get_logger("ReminderModal")
+
         self._dialog: Locator = page.get_by_role("dialog")
         self.frame: FrameLocator = self._dialog.frame_locator("iframe")
         self.message: MessageEditor = MessageEditor(self.frame, self._dialog)
@@ -374,23 +396,30 @@ class ReminderModal:
         # --- Send as a comment ---
         self.send_as_comment = SendAsCommentComponent(self.page, self.frame)
 
+        self.log.debug("ReminderModal: инициализация завершена")
+
     def wait_until_ready(self, timeout_ms: int = 10_000) -> None:
         """Дожидается реального рендера формы (заголовок ищется ВНУТРИ frame)."""
+        self.log.debug(f"wait_until_ready → timeout={timeout_ms}мс")
         self.frame.get_by_role("heading", name=DIALOG_HEADING_RE).wait_for(state="visible", timeout=timeout_ms)
         self._recipients_label.wait_for(state="visible", timeout=timeout_ms)
+        self.log.info("wait_until_ready ← модалка готова")
 
     # ==================== Recipients ====================
     def open_dropdown(self) -> None:
         """Кликает по полю Recipients, открывая список опций."""
+        self.log.debug("open_dropdown → клик по полю Recipients")
         self._search_input.click()
 
     def search(self, text: str) -> None:
         """Вводит текст в поиск Recipients (поиск серверный)."""
+        self.log.info(f"search → {text!r}")
         self.open_dropdown()
         self._search_input.fill(text)
 
     def wait_for_search_to_settle(self, timeout_ms: int = 10_000) -> None:
         """Ждёт исчезновения "Loading..." (сначала коротко ждём появления)."""
+        self.log.debug(f"wait_for_search_to_settle → timeout={timeout_ms}мс")
         loading = self.frame.get_by_text("Loading...", exact=True)
         try:
             loading.wait_for(state="visible", timeout=1_000)
@@ -411,6 +440,7 @@ class ReminderModal:
 
     def select(self, name: str) -> None:
         """Выбирает (или снимает выбор) опцию по видимому тексту."""
+        self.log.info(f"select → {name!r}")
         self.option(name).click()
 
     def option_in_users_section(self, name: str) -> Locator:
@@ -419,28 +449,34 @@ class ReminderModal:
 
     def select_in_users_section(self, name: str) -> None:
         """Выбирает опцию строго из секции Users."""
+        self.log.info(f"select_in_users_section → {name!r}")
         self.option_in_users_section(name).click()
 
     def toggle_via_keyboard(self, times_down: int, key: str = "Enter") -> None:
         """ArrowDown times_down раз, затем key."""
+        self.log.debug(f"toggle_via_keyboard → ArrowDown×{times_down}, затем {key!r}")
         for _ in range(times_down):
             self.page.keyboard.press("ArrowDown")
         self.page.keyboard.press(key)
 
     def remove_tag(self, name: str) -> None:
         """Удаляет recipient по тегу: чип по точному тексту → вложенная кнопка."""
+        self.log.info(f"remove_tag → {name!r}")
         tag_text = self._field.get_by_text(re.compile(rf"^{re.escape(name)}$"))
         chip = tag_text.locator("xpath=ancestor::*[@role='button'][1]")
         chip.get_by_role("button").click()
 
     def clear_all(self) -> None:
         """Очищает поле Recipients одной кнопкой."""
+        self.log.info("clear_all → очистка всех recipient'ов")
         self._clear_all_button.click()
 
     def selected_tags(self) -> list[str]:
         """Тексты выбранных тегов (placeholder-реализация, см. риск)."""
         tags = self._field.locator("[role='button']")
-        return [t.strip() for t in tags.all_text_contents() if t.strip()]
+        result = [t.strip() for t in tags.all_text_contents() if t.strip()]
+        self.log.debug(f"selected_tags → {result!r}")
+        return result
 
     def is_placeholder_visible(self, timeout_ms: int = 3_000) -> bool:
         try:
@@ -504,7 +540,9 @@ class ReminderModal:
         нельзя — состояние может меняться асинхронно. Используйте
         create_button_locator() + expect(...).to_be_disabled()/to_be_enabled().
         """
-        return self._create_button.is_enabled()
+        result = self._create_button.is_enabled()
+        self.log.debug(f"is_create_enabled → {result}")
+        return result
 
     def create_button_locator(self) -> Locator:
         """Сырой Locator кнопки Create — для auto-retrying expect() в тесте."""
@@ -566,6 +604,7 @@ class ReminderModal:
 
     def close_dropdown_by_clicking_outside(self) -> None:
         """Закрывает дропдаун кликом по заголовку формы."""
+        self.log.debug("close_dropdown_by_clicking_outside → клик по заголовку")
         self.frame.get_by_role("heading", name=DIALOG_HEADING_RE).click()
 
     # ==================== Состояние модалки ====================
@@ -585,13 +624,27 @@ class ReminderModal:
 
     def close(self) -> None:
         """Закрывает модалку кнопкой Cancel, не создавая ремайндер."""
+        self.log.info("close → клик по Cancel")
         self.frame.get_by_role("button", name=re.compile(r"^Cancel$")).click()
+
+    def refresh_frame(self) -> None:
+        """
+        Обновляет FrameLocator после пересоздания формы.
+        ВАЖНО: при включенном чекбоксе "Create another" после нажатия Create
+        форма закрывается и сразу открывается новая форма с НОВЫМ iframe.
+        Старый FrameLocator указывает на уже несуществующий iframe и вызывает
+        "Locator expected to be visible". Этот метод получает свежий FrameLocator
+        для нового iframe.
+        """
+        self.log.debug("refresh_frame → обновление FrameLocator для нового iframe")
+        self.frame = self._dialog.frame_locator("iframe")
 
     # ==================== Message / сабмит формы ====================
     _MESSAGE_LABEL_RE = re.compile(r"^Message\s*\*?\s*$")
 
     def fill_message(self, text: str) -> None:
         """Вводит текст в поле Message (делегирует в MessageEditor.fill)."""
+        self.log.info(f"fill_message → {text!r}")
         self.message.fill(text)
 
     def submit(self, settle_timeout_ms: int = 20_000) -> None:
@@ -600,8 +653,10 @@ class ReminderModal:
         При ОШИБКЕ модалка не закрывается — для негативных сценариев вызывать
         submit(settle_timeout_ms=500), иначе ожидание съест окно жизни флага.
         """
+        self.log.info(f"submit → клик по Create (settle_timeout={settle_timeout_ms}мс)")
         self._create_button.click()
-        self.is_closed(timeout_ms=settle_timeout_ms)
+        closed = self.is_closed(timeout_ms=settle_timeout_ms)
+        self.log.info(f"submit ← модалка {'закрыта' if closed else 'осталась открытой'}")
 
     def is_message_length_error_visible(self, timeout_ms: int = 3_000) -> bool:
         """Видимость ошибки "Message must not exceed 255 characters"."""
@@ -621,57 +676,232 @@ class ReminderModal:
         editor = self.frame.locator("#reminder-message .ql-editor")
         text = editor.text_content() or ""
         # Удаляем невидимые символы (переводы строк от <br>)
-        return text.strip()
+        result = text.strip()
+        self.log.debug(f"get_message_text → {result!r}")
+        return result
 
     # ==================== Date & time ====================
     def open_date_time_picker(self) -> None:
         """Открывает инлайн-попап календаря кликом по полю."""
+        self.log.debug("open_date_time_picker → клик по полю Date & time")
         self._date_time_field.click()
 
     def close_date_time_picker(self) -> None:
         """Закрывает попап календаря нажатием Escape."""
+        self.log.debug("close_date_time_picker → Escape")
         self.page.keyboard.press("Escape")
 
+    # --- Календарь: навигация по месяцам (ДОБАВЛЕНО 2026-12-21, REMCL-1238) ---
+    # НАХОДКА 7: select_calendar_day() кликает по дню только ПОКАЗАННОГО месяца,
+    # поэтому set_specific_datetime() молча промахивался на границе месяца.
+    # ТЕХНИЧЕСКИЙ РИСК (не снят): разметка попапа календаря вживую не снималась
+    # (в присланных дампах формы его нет) — заголовок ищется best-effort по
+    # семантическим MUI-классам, кнопки по aria-label. При нечитаемом заголовке
+    # navigate_calendar_to() БРОСАЕТ RuntimeError с диагностикой, а не кликает
+    # слепо. REMCL-1238 этот риск обходит: целевая дата подбирается в том же
+    # месяце (см. _pick_target_first_send_datetime в test_frequency.py).
+    _CALENDAR_HEADER_SELECTORS = (
+        ".MuiPickersCalendarHeader-label",
+        ".MuiPickersCalendarHeader-labelContainer",
+        "[class*='CalendarHeader-label']",
+    )
+    _CALENDAR_NAV_LABELS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "next": ("Next month", "next month"),
+        "prev": ("Previous month", "previous month", "Prev month"),
+    }
+
+    def _blur_by_clicking_heading(self) -> None:
+        """
+        Снимает фокус / закрывает вложенный попап кликом по заголовку формы.
+        Escape намеренно НЕ используется: модалка — MUI Dialog, и Escape
+        закрывает саму форму, а не только попап календаря.
+        """
+        self.frame.get_by_role("heading", name=DIALOG_HEADING_RE).click()
+
+    def _calendar_header_text(self) -> str | None:
+        """
+        Текст заголовка месяца. Best-effort: count() перед чтением и ЯВНЫЙ
+        timeout у text_content() — правило 2026-12-03 про скрытые 30 секунд.
+        """
+        for selector in self._CALENDAR_HEADER_SELECTORS:
+            locator = self.frame.locator(selector).first
+            if locator.count() == 0:
+                continue
+            try:
+                text = locator.text_content(timeout=1_000)
+            except Exception:
+                continue
+            if text and text.strip():
+                return text.strip()
+        return None
+
+    def _read_calendar_month_year(self) -> tuple[int, int] | None:
+        """(месяц, год) из заголовка. Без логирования — вызывается в поллинге."""
+        text = self._calendar_header_text()
+        if not text:
+            return None
+        match = re.search(r"([A-Za-z]{3,9})\s+(\d{4})", text)
+        if not match:
+            return None
+        month = _CALENDAR_MONTH_TO_NUM.get(match.group(1)[:3].lower())
+        if month is None:
+            return None
+        return month, int(match.group(2))
+
+    def get_calendar_month_year(self) -> tuple[int, int] | None:
+        """(месяц, год) показанного месяца календаря либо None (заголовок не читается)."""
+        result = self._read_calendar_month_year()
+        self.log.debug(f"get_calendar_month_year → {result}")
+        return result
+
+    def _calendar_nav_button(self, direction: str) -> Locator:
+        """Кнопка листания месяца: сначала роль+aria-label, затем атрибут."""
+        labels = self._CALENDAR_NAV_LABELS[direction]
+        by_role = self.frame.get_by_role("button", name=re.compile("|".join(labels), re.IGNORECASE))
+        if by_role.count() > 0:
+            return by_role.first
+        for label in labels:
+            for selector in (f"[aria-label='{label}']", f"[title='{label}']"):
+                candidate = self.frame.locator(selector).first
+                if candidate.count() > 0:
+                    return candidate
+        raise RuntimeError(
+            f"Не найдена кнопка листания календаря {direction!r} "
+            f"(ожидались aria-label {labels}). Нужен живой дамп попапа календаря."
+        )
+
+    def _wait_calendar_month_change(self, previous: tuple[int, int], timeout_ms: int = 2_000) -> bool:
+        """
+        Ждёт смену заголовка после клика по стрелке. Осознанный поллинг: у
+        Playwright нет ожидания «текст изменился», а фиксированный sleep либо
+        недобирает, либо переплачивает. Выходим сразу при смене месяца.
+        """
+        waited = 0
+        step = 100
+        while waited < timeout_ms:
+            self.page.wait_for_timeout(step)
+            waited += step
+            if self._read_calendar_month_year() != previous:
+                return True
+        return False
+
+    def navigate_calendar_to(self, month: int, year: int, max_steps: int = 24) -> None:
+        """
+        Доводит показанный месяц календаря до целевого (попап должен быть открыт).
+        Бросает RuntimeError, если заголовок не читается или месяц не достигнут.
+        """
+        self.log.info(f"navigate_calendar_to → {month:02d}/{year}")
+        for _ in range(max_steps):
+            current = self._read_calendar_month_year()
+            if current is None:
+                self.log.error(
+                    f"navigate_calendar_to → заголовок месяца не читается (селекторы {self._CALENDAR_HEADER_SELECTORS})"
+                )
+                raise RuntimeError(
+                    "Не удалось прочитать месяц/год в попапе календаря. "
+                    "Нужен живой дамп разметки попапа (заголовок + кнопки "
+                    "листания) — см. технический риск в докстринге секции."
+                )
+            if current == (month, year):
+                self.log.debug("navigate_calendar_to ← целевой месяц показан")
+                return
+            direction = "next" if current[0] + current[1] * 12 < month + year * 12 else "prev"
+            self._calendar_nav_button(direction).click(timeout=3_000)
+            if not self._wait_calendar_month_change(current):
+                self.log.warning(
+                    f"navigate_calendar_to → заголовок не сменился после клика {direction!r} (был {current})"
+                )
+        self.log.error(f"navigate_calendar_to → {month:02d}/{year} не достигнут за {max_steps} шагов")
+        raise RuntimeError(f"Календарь не доведён до {month:02d}/{year} за {max_steps} кликов.")
+
     def select_calendar_day(self, day: int) -> None:
-        """Кликает по дню в ОТКРЫТОМ попапе (текущий показанный месяц)."""
-        self.frame.get_by_role("gridcell", name=str(day), exact=True).click()
+        """
+        Кликает по дню в ОТКРЫТОМ попапе (текущий показанный месяц).
+        ИСПРАВЛЕНО (2026-12-21, по падению REMCL-1241: день не сменился,
+        21/Dec вместо 24/Dec): прежний локатор кликал саму ячейку
+        role="gridcell", а обработчик выбора дня висит на КНОПКЕ внутри
+        неё. Теперь сначала ищем кнопку дня с точным текстом, и только
+        фоллбеком — gridcell (с приоритетом вложенной кнопки).
+        """
+        self.log.info(f"select_calendar_day → {day}")
+        day_button = self.frame.locator("button.MuiPickersDay-root:not(.MuiPickersDay-dayOutsideMonth)").filter(
+            has_text=re.compile(rf"^{day}$")
+        )
+        if day_button.count() > 0:
+            day_button.first.click()
+            self.log.debug("select_calendar_day ← клик по кнопке дня")
+            return
+        cell = self.frame.get_by_role("gridcell", name=str(day), exact=True)
+        if cell.count() > 0:
+            inner = cell.first.locator("button")
+            if inner.count() > 0:
+                inner.first.click()
+                self.log.debug("select_calendar_day ← клик по кнопке внутри gridcell")
+            else:
+                cell.first.click()
+                self.log.debug("select_calendar_day ← клик по самой gridcell")
+            return
+        self.log.error(f"select_calendar_day → день {day} не найден в показанном месяце")
+        raise RuntimeError(
+            f"День {day} не найден в календаре. Проверь, что показан нужный месяц и что день не задизейблен."
+        )
 
     def select_hour(self, hour: int) -> None:
         """Кликает по часу (двузначный текст с ведущим нулём)."""
+        self.log.info(f"select_hour → {hour:02d}")
         hours_list = self.frame.get_by_role("listbox", name=re.compile("hour", re.IGNORECASE))
         hours_list.get_by_text(f"{hour:02d}", exact=True).click()
 
     def select_minute(self, minute: int) -> None:
         """Кликает по минуте; minute ОБЯЗАН быть кратен 5 (ограничение UI)."""
         if minute % 5 != 0:
+            self.log.error(f"select_minute → minute={minute} не кратно 5")
             raise ValueError(
                 f"minute={minute} не кратно 5 — поле Date & time позволяет "
                 "выбрать минуту только с шагом 5 (00, 05, ..., 55). Округлите "
                 "целевое время ПЕРЕД вызовом "
                 "(utils.time_helpers.round_up_to_next_five_minutes)."
             )
+        self.log.info(f"select_minute → {minute:02d}")
         minutes_list = self.frame.get_by_role("listbox", name=re.compile("minute", re.IGNORECASE))
         minutes_list.get_by_text(f"{minute:02d}", exact=True).click()
 
     def set_specific_datetime(self, value: datetime) -> None:
-        """Выставляет день текущего месяца, час и минуту (минута кратна 5)."""
+        """
+        Выставляет дату/время, при необходимости долистывая календарь до нужного
+        месяца (минута кратна 5). В конце снимает фокус кликом по заголовку.
+        ИСПРАВЛЕНО (2026-12-21, REMCL-1238): раньше метод выбирал день только
+        текущего показанного месяца и молча промахивался на границе месяца.
+        """
         if value.minute % 5 != 0:
+            self.log.error(f"set_specific_datetime → value.minute={value.minute} не кратно 5")
             raise ValueError(f"value.minute={value.minute} не кратно 5 — см. select_minute().")
+        self.log.info(f"set_specific_datetime → {format_form_datetime(value)}")
+        current = self.date_time_value()
         self.open_date_time_picker()
+        if current is None or (current.year, current.month) != (value.year, value.month):
+            self.navigate_calendar_to(value.month, value.year)
+        else:
+            self.log.debug("set_specific_datetime → месяц уже целевой, листать не нужно")
         self.select_calendar_day(value.day)
         self.select_hour(value.hour)
         self.select_minute(value.minute)
+        self.close_date_time_picker()
+        self.log.debug(f"set_specific_datetime ← поле = {self.date_time_field_text()!r}")
 
     def date_time_field_text(self, timeout_ms: int = 5_000) -> str | None:
         """Значение поля Date & time (input_value(), поле — <input>)."""
         try:
             self._date_time_field.wait_for(state="visible", timeout=timeout_ms)
-            return self._date_time_field.input_value()
+            value = self._date_time_field.input_value()
+            self.log.debug(f"date_time_field_text → {value!r}")
+            return value
         except Exception:
             return None
 
     def clear_date_time(self) -> None:
         """Очищает поле кнопкой-крестиком (aria-label="Clear")."""
+        self.log.info("clear_date_time → клик по кнопке Clear")
         self._date_time_clear_button.click()
 
     def is_date_time_visible(self, timeout_ms: int = 3_000) -> bool:
@@ -731,21 +961,26 @@ class ReminderModal:
     def is_when_dropdown_open(self) -> bool:
         """Открыт ли дропдаун When — по aria-expanded на combobox."""
         try:
-            return self._when_combobox.get_attribute("aria-expanded") == "true"
+            result = self._when_combobox.get_attribute("aria-expanded") == "true"
+            self.log.debug(f"is_when_dropdown_open → {result}")
+            return result
         except Exception:
             return False
 
     def open_when_dropdown_by_keyboard(self) -> None:
         """Фокус на combobox + ОДИН Space (второй дал бы "No options")."""
+        self.log.debug("open_when_dropdown_by_keyboard → фокус + Space")
         self._when_combobox.focus()
         self.page.keyboard.press("Space")
 
     def open_when_dropdown(self) -> None:
         """Открывает дропдаун When кликом."""
+        self.log.debug("open_when_dropdown → клик по When combobox")
         self._when_combobox.click()
 
     def tab_to_when_and_open_dropdown(self, max_tabs: int = 10) -> None:
         """Tab от Recipients до combobox When, затем Space."""
+        self.log.debug(f"tab_to_when_and_open_dropdown → max_tabs={max_tabs}")
         self._search_input.focus()
         for _ in range(max_tabs):
             self.page.keyboard.press("Tab")
@@ -755,11 +990,14 @@ class ReminderModal:
 
     def select_when_option(self, option: str) -> None:
         """Выбирает опцию When (регистронезависимый поиск)."""
+        self.log.info(f"select_when_option → {option!r}")
         self._when_combobox.click()
         self.frame.get_by_role("option", name=re.compile(re.escape(option), re.IGNORECASE)).click()
 
     def get_when_value(self) -> str:
-        return self._when_combobox.input_value()
+        value = self._when_combobox.input_value()
+        self.log.debug(f"get_when_value → {value!r}")
+        return value
 
     def is_when_option_visible(self, option: str, timeout_ms: int = 3_000) -> bool:
         """Видимость опции в ОТКРЫТОМ дропдауне When (сам не открывает)."""
@@ -777,7 +1015,9 @@ class ReminderModal:
         try:
             opt = self.frame.get_by_role("option", name=re.compile(re.escape(option), re.IGNORECASE))
             opt.wait_for(state="visible", timeout=timeout_ms)
-            return opt.get_attribute("aria-disabled") == "true"
+            result = opt.get_attribute("aria-disabled") == "true"
+            self.log.debug(f"is_when_option_disabled({option!r}) → {result}")
+            return result
         finally:
             self.page.keyboard.press("Escape")
 
@@ -789,13 +1029,35 @@ class ReminderModal:
         except Exception:
             return False
 
+    def _repeat_switch_base_locator(self) -> Locator:
+        """
+        Видимая кликабельная обёртка тоггла Repeat.
+        Именно на этот span (MuiButtonBase-root) React вешает обработчик onClick,
+        а не на скрытый input.
+        """
+        return self._repeat_container.locator("span.MuiSwitch-switchBase").first
+
     def is_repeat_on(self) -> bool:
-        return self._repeat_checkbox.is_checked()
+        """
+        Проверяет состояние тоггла Repeat по наличию класса 'Mui-checked'
+        на span.MuiSwitch-switchBase.
+        ИСПРАВЛЕНО (2026-12-20): Метод проверял наличие span.MuiSwitch-switchBase,
+        который присутствует в обоих состояниях (включен/выключен). Теперь проверяем
+        наличие класса Mui-checked, который есть только при включенном тоггле.
+        """
+        try:
+            checked = self._repeat_container.locator("span.Mui-checked").count() > 0
+            return checked
+        except Exception:
+            return False
 
     def toggle_repeat(self, on: bool) -> None:
-        """Переключает Repeat, только если текущее состояние отличается."""
+        """
+        Переключает Repeat, кликая по span.MuiSwitch-switchBase.
+        """
+        self.log.info(f"toggle_repeat → on={on}")
         if self.is_repeat_on() != on:
-            self._repeat_checkbox.click()
+            self._repeat_container.locator("span.MuiSwitch-switchBase").first.click()
 
     # ==================== Настройки повторения ====================
     def is_repeat_settings_visible(self, timeout_ms: int = 5_000) -> bool:
@@ -813,34 +1075,52 @@ class ReminderModal:
         locator = self.frame.locator("input[inputmode='numeric']").first
         try:
             locator.wait_for(state="visible", timeout=timeout_ms)
-            return locator.input_value()
+            value = locator.input_value()
+            self.log.debug(f"get_repeat_frequency_value → {value!r}")
+            return value
         except Exception:
             return None
 
+    def _ends_switch_base_locator(self) -> Locator:
+        """Видимая кликабельная обёртка тоггла Ends."""
+        return self.frame.locator("[data-testid='repeat-ends'] span.MuiSwitch-switchBase").first
+
     def set_repeat_frequency(self, value: int, timeout_ms: int = 3_000) -> None:
+        self.log.info(f"set_repeat_frequency → {value}")
         locator = self.frame.locator("input[inputmode='numeric']").first
         locator.wait_for(state="visible", timeout=timeout_ms)
         locator.fill(str(value))
 
     def is_repeat_ends_on(self, timeout_ms: int = 3_000) -> bool:
-        locator = self.frame.locator("[data-testid='repeat-ends'] input[type='checkbox']").first
+        """
+        Проверяет состояние тоггла Ends по классу 'Mui-checked'.
+        """
+        container = self.frame.locator("[data-testid='repeat-ends']")
         try:
-            locator.wait_for(state="attached", timeout=timeout_ms)
-            return locator.is_checked()
+            container.wait_for(state="attached", timeout=timeout_ms)
+            result = container.locator("span.Mui-checked").count() > 0
+            self.log.debug(f"is_repeat_ends_on → {result}")
+            return result
         except Exception:
             return False
 
     def toggle_repeat_ends(self, on: bool, timeout_ms: int = 3_000) -> None:
-        locator = self.frame.locator("[data-testid='repeat-ends'] input[type='checkbox']").first
-        locator.wait_for(state="visible", timeout=timeout_ms)
-        if locator.is_checked() != on:
-            locator.click()
+        """
+        Переключает Ends, кликая по видимой обёртке switchBase.
+        """
+        self.log.info(f"toggle_repeat_ends → on={on}")
+        container = self.frame.locator("[data-testid='repeat-ends']")
+        container.wait_for(state="visible", timeout=timeout_ms)
+        if self.is_repeat_ends_on() != on:
+            container.locator("span.MuiSwitch-switchBase").first.click()
 
     def get_repeat_end_date(self, timeout_ms: int = 3_000) -> str | None:
         locator = self.frame.locator("[data-testid='repeat-end-date'] input").first
         try:
             locator.wait_for(state="visible", timeout=timeout_ms)
-            return locator.input_value()
+            value = locator.input_value()
+            self.log.debug(f"get_repeat_end_date → {value!r}")
+            return value
         except Exception:
             return None
 
@@ -864,36 +1144,57 @@ class ReminderModal:
         try:
             locator = self._unit_combobox_locator()
             locator.wait_for(state="visible", timeout=timeout_ms)
-            return locator.input_value()
+            value = locator.input_value()
+            self.log.debug(f"get_repeat_unit_value → {value!r}")
+            return value
         except Exception:
             return None
 
     def open_repeat_unit_dropdown(self) -> None:
         """Открывает дропдаун единиц повторения кликом."""
+        self.log.debug("open_repeat_unit_dropdown → клик по unit combobox")
         self._unit_combobox_locator().click()
 
     def is_repeat_unit_dropdown_open(self) -> bool:
         """Открыт ли дропдаун единиц — по aria-expanded."""
         try:
-            return self._unit_combobox_locator().get_attribute("aria-expanded") == "true"
+            result = self._unit_combobox_locator().get_attribute("aria-expanded") == "true"
+            self.log.debug(f"is_repeat_unit_dropdown_open → {result}")
+            return result
         except Exception:
             return False
 
     def select_repeat_unit(self, unit: str) -> None:
         """Выбирает единицу повторения (day(s)/week(s)/month(s)/year(s))."""
+        self.log.info(f"select_repeat_unit → {unit!r}")
         self.open_repeat_unit_dropdown()
         self.frame.get_by_role("option", name=re.compile(rf"^{re.escape(unit)}$", re.IGNORECASE)).click()
 
     def get_repeat_unit_options(self, timeout_ms: int = 3_000) -> list[str]:
         """Список опций в ОТКРЫТОМ дропдауне единиц. Сам открывает дропдаун."""
+        self.log.debug("get_repeat_unit_options → открытие дропдауна")
         self.open_repeat_unit_dropdown()
         try:
             options = self.frame.get_by_role("option").all_text_contents()
             self.page.keyboard.press("Escape")
-            return [opt.strip() for opt in options if opt.strip()]
+            result = [opt.strip() for opt in options if opt.strip()]
+            self.log.debug(f"get_repeat_unit_options → {result!r}")
+            return result
         except Exception:
             self.page.keyboard.press("Escape")
             return []
+
+    def repeat_unit_options_locator(self) -> Locator:
+        """
+        Сырой Locator опций ОТКРЫТОГО дропдауна единиц — для auto-retrying
+        expect() в тесте. Сам дропдаун НЕ открывает.
+        ДОБАВЛЕНО (2026-12-21) для REMCL-1217/1244: нужно проверить, что
+        раскрытие с клавиатуры показывает список опций, а не "No options"
+        (Space вводит пробел и фильтрует список в пустоту).
+        ВНИМАНИЕ: при открытом попапе Condition в iframe есть второй listbox —
+        закрывайте Condition перед использованием (см. докстринг модуля).
+        """
+        return self.frame.get_by_role("option")
 
     # --- Числовое поле Frequency (сырой локатор) ---
     def _frequency_input_locator(self) -> Locator:
@@ -907,17 +1208,31 @@ class ReminderModal:
     # НАХОДКА (2026-11-28): контейнер блока не имеет data-testid. Локализуется
     # через label "Days of week" + подъём на родительский div.MuiBox-root.
     def _days_of_week_container(self) -> Locator:
-        """Контейнер с чекбоксами дней недели."""
-        label = self.frame.get_by_text(re.compile(r"^Days of week$", re.IGNORECASE))
+        """
+        Контейнер с чекбоксами дней недели.
+        ИСПРАВЛЕНО (2026-12-21): использовался жёсткий regex "^Days of week$",
+        хотя модульная константа _DAYS_OF_WEEK_LABEL_RE уже допускает и
+        "Days of the week". Константа была объявлена, но не задействована.
+        """
+        label = self.frame.get_by_text(_DAYS_OF_WEEK_LABEL_RE)
         return label.locator("xpath=ancestor::div[contains(@class, 'MuiBox-root')][1]")
+
+    def days_of_week_container_locator(self) -> Locator:
+        """
+        Сырой Locator блока Days of the week — для expect()/screenshot() в тесте.
+        ДОБАВЛЕНО (2026-12-21) для REMCL-1238, чтобы тест не лез в приватный метод.
+        """
+        return self._days_of_week_container()
 
     def is_days_of_week_visible(self, timeout_ms: int = 3_000) -> bool:
         """Виден ли блок Days of the week."""
         try:
             self._days_of_week_container().wait_for(state="visible", timeout=timeout_ms)
-            return True
+            result = True
         except Exception:
-            return False
+            result = False
+        self.log.debug(f"is_days_of_week_visible → {result}")
+        return result
 
     def _day_checkbox_locator(self, day_abbr: str) -> Locator:
         """
@@ -945,21 +1260,34 @@ class ReminderModal:
         )  # Поднимаемся к родительскому div.MuiBox-root
 
     def is_day_of_week_checked(self, day_abbr: str) -> bool:
-        """Отмечен ли конкретный день недели."""
-        try:
-            return self._day_checkbox_locator(day_abbr).is_checked()
-        except Exception:
+        """
+        Отмечен ли конкретный день недели.
+        ИСПРАВЛЕНО (2026-12-21): count() перед is_checked() и явный timeout —
+        правило 2026-12-03 про скрытые 30 секунд в best-effort чтении.
+        """
+        locator = self._day_checkbox_locator(day_abbr)
+        if locator.count() == 0:
+            self.log.debug(f"is_day_of_week_checked({day_abbr}) → False (чекбокс не найден)")
             return False
+        try:
+            result = locator.is_checked(timeout=1_000)
+        except Exception:
+            result = False
+        self.log.debug(f"is_day_of_week_checked({day_abbr}) → {result}")
+        return result
 
     def toggle_day_of_week(self, day_abbr: str, on: bool) -> None:
         """Переключает чекбокс дня, если его состояние отличается от целевого."""
+        self.log.info(f"toggle_day_of_week → {day_abbr!r}, on={on}")
         locator = self._day_checkbox_locator(day_abbr)
         if locator.is_checked() != on:
             locator.click()
 
     def get_checked_days_of_week(self) -> list[str]:
         """Список аббревиатур отмеченных дней недели (в порядке Mon..Sun)."""
-        return [day for day in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") if self.is_day_of_week_checked(day)]
+        result = [day for day in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") if self.is_day_of_week_checked(day)]
+        self.log.debug(f"get_checked_days_of_week → {result!r}")
+        return result
 
     # --- Дата окончания (End date) ---
     def _end_date_input_locator(self) -> Locator:
@@ -979,9 +1307,54 @@ class ReminderModal:
         try:
             locator = self._end_date_input_locator()
             locator.wait_for(state="visible", timeout=timeout_ms)
-            return locator.input_value()
+            value = locator.input_value()
+            self.log.debug(f"get_end_date_value → {value!r}")
+            return value
         except Exception:
             return None
+
+    def date_time_value(self, timeout_ms: int = 5_000) -> datetime | None:
+        """
+        Значение Date & time как datetime либо None (поле пустое/не распознано).
+        ДОБАВЛЕНО (2026-12-21) для REMCL-1241: нужен расчёт «+1 месяц».
+        """
+        raw = self.date_time_field_text(timeout_ms=timeout_ms)
+        if not raw:
+            self.log.debug("date_time_value → None (пустое поле)")
+            return None
+        try:
+            parsed = parse_form_datetime(raw)
+        except ValueError as error:
+            self.log.warning(f"date_time_value → не распознано: {error}")
+            return None
+        self.log.debug(f"date_time_value → {format_form_datetime(parsed)}")
+        return parsed
+
+    def end_date_value(self, timeout_ms: int = 3_000) -> datetime | None:
+        """
+        Значение End date как datetime (время 00:00) либо None.
+        Формат поля — dd/MMM/yy БЕЗ времени, поэтому parse_form_date(),
+        а НЕ parse_form_datetime() (последний ждёт HH:mm и упадёт).
+        """
+        raw = self.get_end_date_value(timeout_ms=timeout_ms)
+        if not raw:
+            self.log.debug("end_date_value → None (пустое поле)")
+            return None
+        try:
+            parsed = parse_form_date(raw)
+        except ValueError as error:
+            self.log.warning(f"end_date_value → не распознано: {error}")
+            return None
+        self.log.debug(f"end_date_value → {format_form_date(parsed)}")
+        return parsed
+
+    def end_date_input_locator(self) -> Locator:
+        """
+        Сырой Locator поля End date — для auto-retrying expect() в тесте.
+        ДОБАВЛЕНО (2026-12-21) для REMCL-1241: End date пересчитывается
+        асинхронно, одноразовое чтение ловит промежуточное состояние.
+        """
+        return self._end_date_input_locator()
 
     def clear_end_date(self) -> None:
         """
@@ -991,34 +1364,30 @@ class ReminderModal:
         очищается отдельно. Алгоритм: клик по полю → Delete×2 очищает DD → → Delete
         очищает MMM → → Delete очищает YY → blur для триггера валидации.
         """
+        self.log.info("clear_end_date → посегментная очистка DD/MMM/YY")
         locator = self._end_date_input_locator()
         locator.click()
         # Небольшая пауза на выделение первого сегмента (DD)
         self.page.wait_for_timeout(200)
-
         # Сегмент 1: DD — Delete ДВА раза (первый активирует редактирование, второй очищает)
         self.page.keyboard.press("Delete")
         self.page.keyboard.press("Delete")
         self.page.wait_for_timeout(100)
-
         # Переход к сегменту 2: MMM
         self.page.keyboard.press("ArrowRight")
         self.page.wait_for_timeout(100)
-
         # Сегмент 2: MMM — Space очищает
         self.page.keyboard.press("Delete")
         self.page.wait_for_timeout(100)
-
         # Переход к сегменту 3: YY
         self.page.keyboard.press("ArrowRight")
         self.page.wait_for_timeout(100)
-
         # Сегмент 3: YY — Space очищает
         self.page.keyboard.press("Delete")
         self.page.wait_for_timeout(100)
-
         # Снимаем фокус для триггера валидации (React должен увидеть пустое поле)
         self.frame.get_by_role("heading", name=re.compile(r"^New reminder$")).click()
+        self.log.debug("clear_end_date ← завершено")
 
     def is_end_date_empty_error_visible(self, timeout_ms: int = 3_000) -> bool:
         """
@@ -1069,15 +1438,19 @@ class ReminderModal:
 
     # ==================== Privacy ====================
     def open_privacy_dropdown(self) -> None:
+        self.log.debug("open_privacy_dropdown → клик по Privacy combobox")
         self._privacy_combobox.click()
 
     def select_privacy_option(self, option: str) -> None:
         """Выбирает Private/Public (дропдаун Recipients должен быть закрыт)."""
+        self.log.info(f"select_privacy_option → {option!r}")
         self._privacy_combobox.click()
         self.frame.get_by_role("option", name=re.compile(re.escape(option), re.IGNORECASE)).click()
 
     def get_privacy_value(self) -> str:
-        return self._privacy_combobox.input_value()
+        value = self._privacy_combobox.input_value()
+        self.log.debug(f"get_privacy_value → {value!r}")
+        return value
 
     def privacy_combobox_locator(self) -> Locator:
         """
@@ -1111,6 +1484,7 @@ class ReminderModal:
             self._privacy_tooltip_icon.wait_for(state="visible", timeout=timeout_ms)
             label = self._privacy_tooltip_icon.get_attribute("aria-label")
             if label:
+                self.log.debug(f"get_privacy_tooltip_text → {label!r} (из aria-label)")
                 return label
         except Exception:
             pass
@@ -1118,7 +1492,9 @@ class ReminderModal:
             self._privacy_tooltip_icon.hover()
             tooltip = self.page.get_by_role("tooltip")
             tooltip.wait_for(state="visible", timeout=timeout_ms)
-            return tooltip.text_content()
+            text = tooltip.text_content()
+            self.log.debug(f"get_privacy_tooltip_text → {text!r} (из hover)")
+            return text
         except Exception:
             return None
 
@@ -1140,11 +1516,14 @@ class ReminderModal:
 
     def tab_to_privacy(self, max_tabs: int = 20) -> int | None:
         """Tab от Recipients до combobox Privacy; число нажатий либо None."""
+        self.log.debug(f"tab_to_privacy → max_tabs={max_tabs}")
         self._search_input.focus()
         for tab_count in range(1, max_tabs + 1):
             self.page.keyboard.press("Tab")
             if self._privacy_combobox.evaluate("el => el === document.activeElement"):
+                self.log.debug(f"tab_to_privacy ← фокус достигнут за {tab_count} Tab")
                 return tab_count
+        self.log.debug("tab_to_privacy ← фокус не достигнут")
         return None
 
     # ==================== Allow edit ====================
@@ -1162,11 +1541,15 @@ class ReminderModal:
         ОДНОКРАТНЫЙ снимок состояния тоггла. Для ПРОВЕРОК после действия
         используйте allow_edit_checkbox_locator() + expect().to_be_checked().
         """
-        return self._allow_edit_checkbox.is_checked()
+        result = self._allow_edit_checkbox.is_checked()
+        self.log.debug(f"is_allow_edit_on → {result}")
+        return result
 
     def is_allow_edit_disabled(self) -> bool:
         """Задизейблен ли input тоггла (Privacy = Public)."""
-        return self._allow_edit_checkbox.is_disabled()
+        result = self._allow_edit_checkbox.is_disabled()
+        self.log.debug(f"is_allow_edit_disabled → {result}")
+        return result
 
     def toggle_allow_edit(self, on: bool) -> None:
         """
@@ -1175,6 +1558,7 @@ class ReminderModal:
         auto-waiting Playwright до дефолтных 30с. Для проверки
         "недоступен для взаимодействия" используйте try_toggle_allow_edit().
         """
+        self.log.info(f"toggle_allow_edit → on={on}")
         if self.is_allow_edit_on() != on:
             self._allow_edit_checkbox.click()
 
@@ -1186,10 +1570,13 @@ class ReminderModal:
         ждёт enabled до дефолтных 30с и вешает тест. Этот метод не бросает и
         позволяет тесту доказать неинтерактивность за полторы секунды.
         """
+        self.log.debug(f"try_toggle_allow_edit → timeout={timeout_ms}мс")
         try:
             self._allow_edit_checkbox.click(timeout=timeout_ms)
+            self.log.debug("try_toggle_allow_edit ← клик прошёл")
             return True
         except Exception:
+            self.log.debug("try_toggle_allow_edit ← клик не прошёл (disabled/timeout)")
             return False
 
     def allow_edit_container_locator(self) -> Locator:
@@ -1224,7 +1611,9 @@ class ReminderModal:
         try:
             self._allow_edit_container.wait_for(state="visible", timeout=timeout_ms)
             label = self._allow_edit_container.get_attribute("aria-label")
-            return label or None
+            result = label or None
+            self.log.debug(f"allow_edit_tooltip_text → {result!r}")
+            return result
         except Exception:
             return None
 
@@ -1237,11 +1626,14 @@ class ReminderModal:
         max_tabs больше, чем у tab_to_privacy (20): Allow edit идёт в
         tab-порядке ПОСЛЕ Privacy.
         """
+        self.log.debug(f"tab_to_allow_edit → max_tabs={max_tabs}")
         self._search_input.focus()
         for tab_count in range(1, max_tabs + 1):
             self.page.keyboard.press("Tab")
             if self._allow_edit_checkbox.evaluate("el => el === document.activeElement"):
+                self.log.debug(f"tab_to_allow_edit ← фокус достигнут за {tab_count} Tab")
                 return tab_count
+        self.log.debug("tab_to_allow_edit ← фокус не достигнут")
         return None
 
     def toggle_allow_edit_by_space(self) -> None:
@@ -1251,6 +1643,7 @@ class ReminderModal:
         checkbox реагирует на Space; метод намеренно НЕ фокусирует сам, чтобы
         тест проверял именно клавиатурный сценарий из кейса.
         """
+        self.log.info("toggle_allow_edit_by_space → Space")
         self.page.keyboard.press("Space")
 
     # ==================== Linked item ====================
@@ -1264,9 +1657,12 @@ class ReminderModal:
             return False
 
     def get_linked_type_value(self) -> str:
-        return self._linked_type_combobox.input_value()
+        value = self._linked_type_combobox.input_value()
+        self.log.debug(f"get_linked_type_value → {value!r}")
+        return value
 
     def open_linked_type_dropdown(self) -> None:
+        self.log.debug("open_linked_type_dropdown → клик по Linked type combobox")
         self._linked_type_combobox.click()
 
     def is_linked_type_dropdown_open(self) -> bool:
@@ -1287,6 +1683,7 @@ class ReminderModal:
 
     def select_linked_type(self, option: str) -> None:
         """Выбирает тип привязки ("Work item" / "Link")."""
+        self.log.info(f"select_linked_type → {option!r}")
         self._linked_type_combobox.click()
         self.frame.get_by_role("option", name=re.compile(rf"^{re.escape(option)}$", re.IGNORECASE)).click()
 
@@ -1300,14 +1697,18 @@ class ReminderModal:
     def get_work_item_value(self, timeout_ms: int = 3_000) -> str | None:
         try:
             self._work_item_combobox.wait_for(state="visible", timeout=timeout_ms)
-            return self._work_item_combobox.input_value()
+            value = self._work_item_combobox.input_value()
+            self.log.debug(f"get_work_item_value → {value!r}")
+            return value
         except Exception:
             return None
 
     def is_work_item_enabled(self) -> bool:
         """Редактируемо ли поле задачи (при создании из задачи — False)."""
         try:
-            return self._work_item_combobox.is_enabled()
+            result = self._work_item_combobox.is_enabled()
+            self.log.debug(f"is_work_item_enabled → {result}")
+            return result
         except Exception:
             return False
 
@@ -1327,12 +1728,15 @@ class ReminderModal:
 
     def fill_link_url(self, value: str) -> None:
         """Вводит URL (тип привязки должен быть "Link")."""
+        self.log.info(f"fill_link_url → {value!r}")
         self._link_url_input.fill(value)
 
     def get_link_url_value(self, timeout_ms: int = 3_000) -> str | None:
         try:
             self._link_url_input.wait_for(state="visible", timeout=timeout_ms)
-            return self._link_url_input.input_value()
+            value = self._link_url_input.input_value()
+            self.log.debug(f"get_link_url_value → {value!r}")
+            return value
         except Exception:
             return None
 
@@ -1346,7 +1750,9 @@ class ReminderModal:
         notification = Notification(self.page)
         if not notification.has_with_text(INVALID_URL_ERROR_RE, timeout_ms=timeout_ms):
             return None
-        return notification.body(FLAG_KIND_ERROR)
+        text = notification.body(FLAG_KIND_ERROR)
+        self.log.debug(f"invalid_url_error_text → {text!r}")
+        return text
 
     # ==================== Condition / JQL ====================
     def is_condition_visible(self, timeout_ms: int = 3_000) -> bool:
@@ -1360,7 +1766,9 @@ class ReminderModal:
     def is_condition_enabled(self) -> bool:
         """Активна ли кнопка Condition (False также если не найдена)."""
         try:
-            return self._condition_button.is_enabled()
+            result = self._condition_button.is_enabled()
+            self.log.debug(f"is_condition_enabled → {result}")
+            return result
         except Exception:
             return False
 
@@ -1372,6 +1780,7 @@ class ReminderModal:
             except Exception:
                 value = None
             if value:
+                self.log.debug(f"condition_wrapper_testid → {value!r}")
                 return value
         return None
 
@@ -1408,6 +1817,7 @@ class ReminderModal:
                 except Exception:
                     value = None
                 if value and "condition" in value.lower():
+                    self.log.debug(f"get_condition_tooltip_text → {value!r} (из {attr})")
                     return value
         try:
             hover_target.hover()
@@ -1420,7 +1830,9 @@ class ReminderModal:
             ):
                 try:
                     candidate.first.wait_for(state="visible", timeout=timeout_ms)
-                    return candidate.first.text_content()
+                    text = candidate.first.text_content()
+                    self.log.debug(f"get_condition_tooltip_text → {text!r} (из hover)")
+                    return text
                 except Exception:
                     continue
         return None
@@ -1428,12 +1840,15 @@ class ReminderModal:
     def is_condition_open(self) -> bool:
         """Открыт ли попап Condition — aria-expanded на кнопке."""
         try:
-            return self._condition_button.get_attribute("aria-expanded") == "true"
+            result = self._condition_button.get_attribute("aria-expanded") == "true"
+            self.log.debug(f"is_condition_open → {result}")
+            return result
         except Exception:
             return False
 
     def open_condition(self) -> None:
         """Открывает попап Condition (предусловие: кнопка активна)."""
+        self.log.info("open_condition → клик по кнопке Condition")
         self._condition_button.click()
 
     def close_condition(self) -> None:
@@ -1442,12 +1857,14 @@ class ReminderModal:
         Две попытки: первая может уйти на закрытие автокомплита JQL.
         Escape — только последний резерв (в редакторах он отменяет черновик).
         """
+        self.log.info("close_condition → клик вне попапа")
         heading = self.frame.get_by_role("heading", name=DIALOG_HEADING_RE)
         for _ in range(2):
             if not self.is_condition_open():
                 return
             heading.click()
         if self.is_condition_open():
+            self.log.debug("close_condition → клик вне не помог, нажимаем Escape")
             self.page.keyboard.press("Escape")
 
     def is_condition_dialog_visible(self, timeout_ms: int = 3_000) -> bool:
@@ -1511,6 +1928,7 @@ class ReminderModal:
         ProseMirror: реальные клавиатурные события через press_sequentially,
         а не insert_text (он не шлёт keydown/keypress).
         """
+        self.log.info(f"fill_jql → {value!r}")
         editor = self._jql_input
         editor.click()
         self.page.keyboard.press("ControlOrMeta+A")
@@ -1520,6 +1938,7 @@ class ReminderModal:
 
     def clear_jql(self) -> None:
         """Очищает JQL-редактор (см. fill_jql про ProseMirror)."""
+        self.log.info("clear_jql → очистка JQL-редактора")
         self._jql_input.click()
         self.page.keyboard.press("ControlOrMeta+A")
         self.page.keyboard.press("Delete")
@@ -1528,7 +1947,9 @@ class ReminderModal:
         """Текст JQL-условия. text_content(), НЕ input_value() (contenteditable)."""
         try:
             self._jql_input.wait_for(state="visible", timeout=timeout_ms)
-            return (self._jql_input.text_content() or "").strip()
+            value = (self._jql_input.text_content() or "").strip()
+            self.log.debug(f"get_jql_value → {value!r}")
+            return value
         except Exception:
             return None
 
@@ -1544,7 +1965,9 @@ class ReminderModal:
         try:
             self._jql_validation_tooltip.wait_for(state="attached", timeout=timeout_ms)
             text = (self._jql_validation_tooltip.text_content() or "").strip()
-            return text or None
+            result = text or None
+            self.log.debug(f"jql_validation_message → {result!r}")
+            return result
         except Exception:
             return None
 
@@ -1561,6 +1984,7 @@ class ReminderModal:
         HTML всех слоёв-порталов внутри iframe И в TOP-документе — для
         Allure-вложения. ТОЛЬКО диагностика.
         """
+        self.log.debug("condition_popup_html → сбор HTML порталов")
         chunks: list[str] = []
         for label, scope in (("iframe", self.frame), ("top", self.page)):
             for selector in _PORTAL_LAYER_SELECTORS:
@@ -1575,7 +1999,9 @@ class ReminderModal:
                     except Exception:
                         continue
                     chunks.append(f"--- {label} :: {selector}[{index}] ---\n{html[:max_chars]}")
-        return "\n\n".join(chunks) or ("Слоёв-порталов не найдено ни в iframe, ни в TOP-документе.")
+        result = "\n\n".join(chunks) or ("Слоёв-порталов не найдено ни в iframe, ни в TOP-документе.")
+        self.log.debug(f"condition_popup_html ← собрано {len(chunks)} фрагментов")
+        return result
 
     def form_field_placeholders(self) -> list[dict]:
         """Placeholder'ы всех input/textarea внутри iframe — диагностика."""
@@ -1593,7 +2019,6 @@ class ReminderModal:
             return []
 
     # ==================== Checkbox "Create another" ====================
-
     def _create_another_container_locator(self) -> Locator:
         """Контейнер, содержащий чекбокс и лейбл 'Create another'."""
         # Ищем label по тексту и поднимаемся к родительскому div.MuiBox-root
@@ -1604,23 +2029,32 @@ class ReminderModal:
         return self._create_another_container_locator().locator("input[type='checkbox']")
 
     def is_create_another_visible(self) -> bool:
-        return self._create_another_checkbox_locator().is_visible()
+        result = self._create_another_checkbox_locator().is_visible()
+        self.log.debug(f"is_create_another_visible → {result}")
+        return result
 
     def is_create_another_checked(self) -> bool:
-        return self._create_another_checkbox_locator().is_checked()
+        result = self._create_another_checkbox_locator().is_checked()
+        self.log.debug(f"is_create_another_checked → {result}")
+        return result
 
     def toggle_create_another(self, on: bool) -> None:
         """Переключает состояние чекбокса 'Create another'."""
+        self.log.info(f"toggle_create_another → on={on}")
         current_state = self.is_create_another_checked()
         if current_state != on:
             # Клик по контейнеру надежнее, чем по самому input, из-за особенностей MUI
             self._create_another_container_locator().click()
-            self.frame.wait_for_timeout(300)  # Пауза на анимацию/ре-рендер React
+            self.page.wait_for_timeout(300)  # Пауза на анимацию/ре-рендер React
 
     def is_create_another_focused(self) -> bool:
         """Проверяет, находится ли чекбокс в фокусе."""
-        return self._create_another_checkbox_locator().evaluate("el => el === document.activeElement")
+        result = self._create_another_checkbox_locator().evaluate("el => el === document.activeElement")
+        self.log.debug(f"is_create_another_focused → {result}")
+        return result
 
     def get_create_another_bounding_box(self) -> dict | None:
         """Возвращает координаты контейнера 'Create another' для проверок позиционирования."""
-        return self._create_another_container_locator().bounding_box()
+        box = self._create_another_container_locator().bounding_box()
+        self.log.debug(f"get_create_another_bounding_box → {box}")
+        return box

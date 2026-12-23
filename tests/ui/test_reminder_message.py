@@ -408,7 +408,7 @@ _CHARSET_CASES = {
 @pytest.mark.parametrize("case_id", list(_CHARSET_CASES.keys()))
 def test_message_accepts_and_saves_charset(
     issue_page: IssuePage,
-    message_modal: ReminderModal,
+    issue_key: str,
     case_id: str,
 ) -> None:
     """
@@ -417,15 +417,29 @@ def test_message_accepts_and_saves_charset(
     """
     allure.dynamic.tag(case_id)
     payloads = _CHARSET_CASES[case_id]
+
+    # Открываем задачу один раз
+    issue_page.open(issue_key)
+    assert issue_page.has_reminder_section(), "Секция Reminder не найдена на странице задачи"
+
     for payload in payloads:
         allure.dynamic.title(f"Поле Message принимает и сохраняет: {payload}")
         text = f"{payload} {_unique_suffix('charset')}"
-        message = message_modal.message
+
+        with allure.step("Раскрыть секцию Reminder и открыть модалку"):
+            # Ждём стабилизации страницы после предыдущего submit()
+            issue_page.page.wait_for_timeout(500)
+            issue_page.reminder_panel.expand()
+            modal = issue_page.reminder_panel.open_create_modal()
+
+        message = modal.message
         with allure.step(f"Ввести {payload!r}"):
             message.fill(text)
+
         with allure.step("Текст в поле совпадает с введённым"):
             assert message.text() == text, f"В поле {message.text()!r}, ожидалось {text!r}"
-        _save_and_check_in_panel(issue_page, message_modal, text)
+
+        _save_and_check_in_panel(issue_page, modal, text)
 
 
 @allure.title("REMCL-1273: HTML/script теги в Message не выполняются")

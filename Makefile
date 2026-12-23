@@ -16,6 +16,7 @@ ALLURE_DIR    := allure-results
 JUNIT_XML     := report.xml
 RTM_SCRIPT    := scripts.upload_to_rtm
 DEFAULT_MARKER := "not email"
+LOG_FILE       := logs/test_run.log
 
 # Цвета для вывода (только для macOS/Linux)
 GREEN  := \033[0;32m
@@ -28,7 +29,7 @@ RESET  := \033[0m
 # Без этого make может решить, что цель — это файл, и пропустить её,
 # если файл с таким именем уже существует.
 # ----------------------------------------------------------------------------
-.PHONY: help test test-allure test-junit test-rtm allure-serve clean lint check-env sync deps-add deps-update
+.PHONY: help test test-debug test-allure test-junit test-rtm allure-serve clean lint check-env sync deps-add deps-update
 
 # ----------------------------------------------------------------------------
 # help — справка по всем целям (вызывается по умолчанию)
@@ -42,6 +43,7 @@ help:  ## Показать справку по доступным команда
 	@echo ""
 	@echo "$(YELLOW)Примеры:$(RESET)"
 	@echo "  make test                  # Быстрый прогон без email-тестов"
+	@echo "  make test-debug            # Отладочный прогон с DEBUG-логами в консоли"
 	@echo "  make test-rtm              # Полный цикл: тесты + загрузка в RTM + Allure"
 	@echo "  make test-allure           # Только тесты + Allure (без RTM)"
 	@echo "  make test MARKER=email     # Запустить только email-тесты"
@@ -105,6 +107,17 @@ test:  ## Запустить тесты (по умолчанию исключа�
 	@echo "$(GREEN)✅ Готово.$(RESET)"
 
 # ----------------------------------------------------------------------------
+# test-debug — отладочный прогон с подробным логированием в консоли
+# ----------------------------------------------------------------------------
+test-debug:  ## Запустить тесты с DEBUG-логами в консоли (для отладки)
+	@echo "$(CYAN)🔍 Отладочный запуск тестов (CONSOLE_LOG_LEVEL=DEBUG)...$(RESET)"
+	@echo "$(YELLOW)💡 Логи пишутся в консоль (DEBUG) и в logs/test_run.log (DEBUG)$(RESET)"
+	@echo ""
+	CONSOLE_LOG_LEVEL=DEBUG $(PYTEST) -m $(DEFAULT_MARKER) -v -s
+	@echo ""
+	@echo "$(GREEN)✅ Готово. Подробные логи в logs/test_run.log$(RESET)"
+
+# ----------------------------------------------------------------------------
 # test-allure — прогон с генерацией Allure-отчёта
 # ----------------------------------------------------------------------------
 test-allure:  ## Запустить тесты и сгенерировать Allure-отчёт
@@ -141,6 +154,12 @@ test-rtm: check-env  ## Полный цикл: тесты + Allure + JUnit + з�
 	$(ALLURE) serve $(ALLURE_DIR)
 
 # ----------------------------------------------------------------------------
+# test-rtm — Только загрузка готового XML отчета в RTM
+# ----------------------------------------------------------------------------
+import-rtm:  ## Только загрузка готового XML отчета в RTM
+	$ python -m $(RTM_SCRIPT)
+
+# ----------------------------------------------------------------------------
 # allure-serve — открыть существующий Allure-отчёт
 # ----------------------------------------------------------------------------
 allure-serve:  ## Открыть существующий Allure-отчёт в браузере
@@ -175,9 +194,10 @@ format:  ## Автоформатировать код через ruff и black
 # ----------------------------------------------------------------------------
 # clean — очистка временных файлов
 # ----------------------------------------------------------------------------
-clean:  ## Очистить временные файлы (allure-results, report.xml, __pycache__)
+clean:  ## Очистить временные файлы (allure-results, report.xml, __pycache__, logs)
 	@echo "$(CYAN)🧹 Очистка...$(RESET)"
 	rm -rf $(ALLURE_DIR) allure-report $(JUNIT_XML)
+	rm -rf $(LOG_FILE)
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete 2>/dev/null || true
 	@echo "$(GREEN)✅ Готово.$(RESET)"

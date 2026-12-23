@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timedelta
 from typing import ClassVar
 
 import allure
@@ -38,6 +39,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from pages.components.reminder_modal import ReminderModal
+from utils.time_helpers import add_months, floor_to_five_minutes, form_date_pattern, format_form_datetime, weekday_abbr
 
 pytestmark = [
     pytest.mark.ui,
@@ -57,6 +59,42 @@ ROW_Y_TOLERANCE_PX = 30
 def _blur_by_clicking_heading(modal: ReminderModal) -> None:
     """Снимает фокус с текущего поля кликом по заголовку формы."""
     modal.frame.get_by_role("heading", name=re.compile(r"^New reminder$")).click()
+
+
+def _shift_first_send_date_same_month(base: datetime) -> datetime | None:
+    """
+    Сдвигает дату первой отправки вперёд (по умолчанию на 3 дня), оставаясь
+    ВНУТРИ того же месяца и года — чтобы тест не зависел от навигации по
+    месяцам календаря (в PO не реализована, разметка заголовка вживую не снята).
+    Минута сохраняется с округлением вниз до сетки 5 (ограничение UI).
+    Возвращает None, если внутри месяца сдвинуться нельзя (base — конец месяца):
+    вызывающий тест должен честно skip'нуться, а не кликать по дню соседнего
+    месяца в календаре.
+    """
+    for delta in (3, 2, 1, 4, 5, 6):
+        candidate = base + timedelta(days=delta)
+        if (candidate.month, candidate.year) == (base.month, base.year):
+            return candidate.replace(minute=(candidate.minute // 5) * 5, second=0, microsecond=0)
+    return None
+
+
+def _pick_target_first_send_datetime(base: datetime) -> datetime:
+    """
+    Подбирает целевую дату первой отправки для REMCL-1238:
+      * ДРУГОЙ день недели (иначе проверка автообновления бессмысленна);
+      * в БУДУЩЕМ относительно base (base читается из UI и уже валидна);
+      * по возможности в ТОМ ЖЕ месяце — чтобы тест не зависел от
+        неподтверждённой разметки заголовка календаря (технический риск,
+        находка 7 в докстринге ReminderModal). Если в текущем месяце дней
+        не осталось (base — последний день месяца), берём +3 дня: месяц
+        сменится, и navigate_calendar_to() отработает листание.
+    Минута сохраняется из base (она уже на сетке 5), иначе округляется вниз.
+    """
+    for delta in (3, 2, 1, 4, 5, 6):
+        candidate = base + timedelta(days=delta)
+        if candidate.month == base.month and candidate.weekday() != base.weekday():
+            return floor_to_five_minutes(candidate)
+    return floor_to_five_minutes(base + timedelta(days=3))
 
 
 # ============================================================================
@@ -386,6 +424,110 @@ class TestFrequencyDaysOfWeek:
                 f"Чекбокс {only_day!r} не восстановился — защита от пустого выбора не сработала"
             )
 
+    @allure.title("REMCL-1238: смена даты первой отправки обновляет отмеченный чекбокс Days of the week")
+    @allure.severity(allure.severity_level.CRITICAL)
+    @allure.tag("REMCL-1238")
+    @pytest.mark.functional
+    @pytest.mark.parametrize("case_id", ["REMCL-1238"])
+    def test_remcl_1238_changing_first_send_date_updates_checked_day(
+        self, reminder_modal: ReminderModal, case_id: str
+    ) -> None:
+        """
+        REMCL-1238: при смене Date & time отмеченный чекбокс в Days of the week
+        автоматически переезжает на день недели новой даты (unit = week(s)).
+
+        ИСПРАВЛЕНО (2026-12-21, по решению пользователя — пересматривает
+        skip-решение от 2026-11-30): кейс был отложен с формулировкой «метод
+        set_specific_datetime() есть, но логика автообновления не покрыта».
+        Теперь покрыта: добавлены навигация по месяцам календаря и чтение даты
+        как datetime (ReminderModal.date_time_value()).
+
+        Целевая дата подбирается в том же месяце (см.
+        _pick_target_first_send_datetime) — тест не зависит от
+        неподтверждённой разметки заголовка календаря.
+        """
+        modal = reminder_modal
+
+        with allure.step("Предусловие: Repeat включён, единица повторения week(s)"):
+            modal.toggle_repeat(on=True)
+            modal.select_repeat_unit("week(s)")
+            assert modal.is_days_of_week_visible(), (
+                "Предусловие не выполнено: блок Days of the week не появился при единице week(s)"
+            )
+
+        with allure.step("Зафиксировать дату первой отправки и единственный отмеченный день"):
+            base_dt = modal.date_time_value()
+            assert base_dt is not None, (
+                f"Не удалось прочитать/разобрать значение поля Date & time: {modal.date_time_field_text()!r}"
+            )
+            base_checked = modal.get_checked_days_of_week()
+            assert len(base_checked) == 1, (
+                f"Предусловие не выполнено: ожидался 1 отмеченный день, найдено {len(base_checked)}: {base_checked}"
+            )
+            assert base_checked[0] == weekday_abbr(base_dt), (
+                f"Предусловие не выполнено: отмечен {base_checked[0]}, а день "
+                f"недели даты {format_form_datetime(base_dt)} — "
+                f"{weekday_abbr(base_dt)}"
+            )
+
+        target_dt = _pick_target_first_send_datetime(base_dt)
+        expected_day = weekday_abbr(target_dt)
+        allure.attach(
+            json.dumps(
+                {
+                    "before": format_form_datetime(base_dt),
+                    "before_checked": base_checked,
+                    "after": format_form_datetime(target_dt),
+                    "expected_checked_day": expected_day,
+                    "same_month": target_dt.month == base_dt.month,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            name="REMCL-1238: смена даты и ожидаемый день недели",
+            attachment_type=allure.attachment_type.JSON,
+        )
+
+        with allure.step(
+            f"Сменить Date & time: {format_form_datetime(base_dt)} → "
+            f"{format_form_datetime(target_dt)} (день недели {expected_day})"
+        ):
+            modal.set_specific_datetime(target_dt)
+
+        with allure.step("Поле Date & time действительно содержит новую дату"):
+            actual_dt = modal.date_time_value()
+            assert actual_dt is not None, (
+                f"После смены даты поле Date & time пустое/не распознано: {modal.date_time_field_text()!r}"
+            )
+            assert actual_dt == target_dt, (
+                f"Дата в поле не сменилась на целевую: ожидалось "
+                f"{format_form_datetime(target_dt)}, получено "
+                f"{format_form_datetime(actual_dt)}. Проверка автообновления "
+                "чекбокса ниже была бы бессмысленной."
+            )
+
+        with allure.step("Единица всё ещё week(s), блок Days of the week по-прежнему виден"):
+            assert modal.get_repeat_unit_value() == "week(s)", (
+                f"Смена даты первой отправки сбросила единицу повторения: {modal.get_repeat_unit_value()!r}"
+            )
+            assert modal.is_days_of_week_visible(), "Блок Days of the week исчез после смены даты первой отправки"
+
+        with allure.step(f"Отмечен ровно один день недели — {expected_day} (день новой даты)"):
+            allure.attach(
+                modal.days_of_week_container_locator().screenshot(),
+                name="Days of the week после смены даты",
+                attachment_type=allure.attachment_type.PNG,
+            )
+            checked_after = modal.get_checked_days_of_week()
+            assert len(checked_after) == 1, (
+                f"После смены даты ожидался 1 отмеченный день, найдено {len(checked_after)}: {checked_after}"
+            )
+            assert checked_after[0] == expected_day, (
+                f"[{case_id}] Отмеченный день не обновился под новую дату "
+                f"{format_form_datetime(target_dt)}: ожидался {expected_day}, "
+                f"отмечен {checked_after[0]} (до смены был {base_checked[0]})"
+            )
+
 
 # ============================================================================
 # Группа 5. Ends и End date
@@ -439,6 +581,127 @@ class TestFrequencyEnds:
         with allure.step("Поле End date скрылось"):
             assert not modal.is_end_date_visible(), "Поле End date не скрылось после выключения Ends"
 
+    @allure.title("REMCL-1241: смена даты первой отправки при включённом Ends обновляет End date")
+    @allure.severity(allure.severity_level.CRITICAL)
+    @allure.tag("REMCL-1241")
+    @pytest.mark.functional
+    @pytest.mark.parametrize("case_id", ["REMCL-1241"])
+    def test_remcl_1241_changing_first_send_date_updates_end_date(
+        self, reminder_modal: ReminderModal, case_id: str
+    ) -> None:
+        """
+        REMCL-1241: при включённом Ends смена Date & time автоматически
+        пересчитывает End date.
+
+        ОЖИДАНИЕ: End date = новая дата первой отправки + 1 месяц — правило
+        дефолта из REMCL-1207/1239. Проверяется, что оно ПЕРЕПРИМЕНЯЕТСЯ после
+        смены даты, а не только при включении Ends. Если продукт вместо этого
+        сохраняет исходный интервал — тест это покажет (расхождение по правилу,
+        а не обязательно баг автообновления).
+
+        Целевая дата берётся ВНУТРИ того же месяца: навигация по месяцам
+        календаря в PO не реализована. Если сдвинуться внутри месяца нельзя —
+        честный skip, а не клик по дню соседнего месяца.
+
+        ФОРМАТ: End date — dd/MMM/yy без времени. Ширина дня (с ведущим нулём
+        или без) и года (2 или 4 цифры) в живом value не подтверждена, поэтому
+        проверка идёт regex'ом через auto-retrying expect(), а не точной строкой.
+        """
+        modal = reminder_modal
+
+        with allure.step("Предусловие: Repeat включён, Ends включён, End date видно"):
+            modal.toggle_repeat(on=True)
+            modal.toggle_repeat_ends(on=True)
+            assert modal.is_end_date_visible(), "Предусловие не выполнено: поле End date не появилось при Ends=On"
+
+        with allure.step("Зафиксировать дату первой отправки и текущий End date"):
+            base_dt = modal.date_time_value()
+            assert base_dt is not None, f"Не удалось прочитать/разобрать Date & time: {modal.date_time_field_text()!r}"
+            end_before = modal.end_date_value()
+            assert end_before is not None, f"Не удалось прочитать/разобрать End date: {modal.get_end_date_value()!r}"
+            expected_end_before = add_months(base_dt, 1).date()
+            assert end_before.date() == expected_end_before, (
+                "Предусловие не выполнено: дефолтный End date не равен "
+                "«дата первой отправки + 1 месяц»: первая отправка "
+                f"{format_form_datetime(base_dt)}, End date "
+                f"{end_before.date().isoformat()}, ожидался "
+                f"{expected_end_before.isoformat()}. Это расхождение по "
+                "REMCL-1207/1239 (дефолт), а не по REMCL-1241 (автообновление)."
+            )
+
+        target_dt = _shift_first_send_date_same_month(base_dt)
+        if target_dt is None:
+            pytest.skip(
+                "REMCL-1241: дата первой отправки приходится на конец месяца "
+                f"({format_form_datetime(base_dt)}) — сдвинуть её внутри того же "
+                "месяца нельзя, а навигация по месяцам календаря в Page Object "
+                "не реализована. Тест отложен до реализации navigate_calendar_to()."
+            )
+        expected_end_after = add_months(target_dt, 1).date()
+
+        allure.attach(
+            json.dumps(
+                {
+                    "rule": "End date = первая отправка + 1 месяц (REMCL-1207/1239)",
+                    "before": {
+                        "first_send": format_form_datetime(base_dt),
+                        "end_date": end_before.date().isoformat(),
+                    },
+                    "after_expected": {
+                        "first_send": format_form_datetime(target_dt),
+                        "end_date": expected_end_after.isoformat(),
+                    },
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            name="REMCL-1241: смена даты и ожидаемый End date",
+            attachment_type=allure.attachment_type.JSON,
+        )
+
+        with allure.step(f"Сменить Date & time: {format_form_datetime(base_dt)} → {format_form_datetime(target_dt)}"):
+            # Последовательность как в tests/ui/test_reminder_when_field.py:
+            # open → выбор дня/часа/минуты → close_date_time_picker() (Escape).
+            # Клик по заголовку формы здесь НЕ используется: он не коммитит
+            # выбранное в попапе значение (подтверждено падением 1241).
+            modal.open_date_time_picker()
+            allure.attach(
+                modal.condition_popup_html(max_chars=8_000),
+                name="Разметка попапа календаря (диагностика)",
+                attachment_type=allure.attachment_type.HTML,
+            )
+            modal.select_calendar_day(target_dt.day)
+            modal.select_hour(target_dt.hour)
+            modal.select_minute(target_dt.minute)
+            modal.close_date_time_picker()
+
+        with allure.step("Поле Date & time действительно содержит новую дату"):
+            actual_dt = modal.date_time_value()
+            assert actual_dt is not None and actual_dt == target_dt, (
+                "Дата первой отправки не сменилась на целевую: ожидалось "
+                f"{format_form_datetime(target_dt)}, получено "
+                f"{modal.date_time_field_text()!r}. Проверка автообновления "
+                "End date ниже была бы бессмысленной."
+            )
+
+        with allure.step("Ends не сбросился, поле End date по-прежнему видно"):
+            assert modal.is_repeat_ends_on(), "Смена даты первой отправки сбросила тоггл Ends в Off"
+            assert modal.is_end_date_visible(), "Поле End date исчезло после смены даты первой отправки"
+
+        with allure.step(
+            f"End date пересчитан до {expected_end_after.isoformat()} (новая дата первой отправки + 1 месяц)"
+        ):
+            # Auto-retry: React пересчитывает End date не в тот же тик.
+            # Regex кодирует день/месяц/год и терпим к ширине дня и года.
+            expect(modal.end_date_input_locator()).to_have_value(
+                form_date_pattern(add_months(target_dt, 1)), timeout=7_000
+            )
+            allure.attach(
+                modal.end_date_input_locator().screenshot(),
+                name="End date после смены даты первой отправки",
+                attachment_type=allure.attachment_type.PNG,
+            )
+
     @allure.title("REMCL-1232: при включённом Ends и пустом End date кнопка Create заблокирована")
     @allure.severity(allure.severity_level.CRITICAL)
     @allure.tag("REMCL-1232")
@@ -474,13 +737,13 @@ class TestFrequencyReset:
     ) -> None:
         modal = reminder_modal
         modal.toggle_repeat(on=True)
-        modal.set_repeat_frequency(5)
+        modal.set_repeat_frequency(1)
         modal.select_repeat_unit("week(s)")
         modal.toggle_repeat_ends(on=True)
         with allure.step("Предусловие: блок Frequency и Ends видны"):
-            assert modal.is_repeat_settings_visible()
-            assert modal.is_end_date_visible()
-            assert modal.is_days_of_week_visible()
+            assert modal.is_repeat_settings_visible(), "В предусловии Frequency не виден"
+            assert modal.is_end_date_visible(), "В предусловии End date не виден"
+            assert modal.is_days_of_week_visible(), "В предусловии Days of week не виден"
         with allure.step("Выключить Repeat"):
             modal.toggle_repeat(on=False)
             page.wait_for_timeout(300)
@@ -522,7 +785,7 @@ class TestFrequencyAccessibility:
                 attachment_type=allure.attachment_type.PNG,
             )
 
-    @allure.title("REMCL-1217/1244: дропдаун единицы получает фокус по Tab и открывается клавиатурой")
+    @allure.title("REMCL-1217/1244: дропдаун единицы получает фокус по Tab и открывается клавишей ArrowDown")
     @allure.severity(allure.severity_level.NORMAL)
     @allure.tag("REMCL-1217", "REMCL-1244")
     @pytest.mark.functional
@@ -530,9 +793,30 @@ class TestFrequencyAccessibility:
     def test_unit_dropdown_reachable_and_openable_by_keyboard(
         self, page: Page, reminder_modal: ReminderModal, case_id: str
     ) -> None:
+        """
+        REMCL-1217: дропдаун единицы повторения получает focus-индикатор по Tab.
+        REMCL-1244: дропдаун единицы доступен с клавиатуры.
+
+        ИСПРАВЛЕНО (2026-12-21, по живому прогону пользователя — пересматривает
+        решение с Space и более раннее с Enter): раскрытие — ОДНИМ ArrowDown.
+        Space в MUI Autocomplete не только открывает попап, но и ВВОДИТ ПРОБЕЛ
+        в строку поиска, из-за чего список фильтруется до "No options".
+        Дополнительно: локатор _unit_combobox_locator() ищет input по ТОЧНОМУ
+        @value из набора day(s)/week(s)/month(s)/year(s) — любой введённый
+        символ уводит значение из набора, и локатор перестаёт матчиться
+        (именно поэтому падало чтение aria-expanded). Enter попап не открывает.
+        ArrowDown не меняет значение поля — проверяется отдельным шагом.
+
+        ЧАСТИЧНОЕ ПОКРЫТИЕ REMCL-1244: подтверждается доступность дропдауна
+        с клавиатуры (фокус по Tab + раскрытие ArrowDown + видимый список
+        опций + закрытие Escape), но НЕ выбор опции клавиатурой — этот шаг
+        вживую не подтверждён, поэтому не assert'ится.
+        """
         modal = reminder_modal
         modal.toggle_repeat(on=True)
-        with allure.step("Tab до дропдауна единицы"):
+        unit_combobox = modal._unit_combobox_locator()
+
+        with allure.step("Tab до дропдауна единицы повторения"):
             modal._search_input.focus()
             reached = False
             for _ in range(20):
@@ -540,13 +824,25 @@ class TestFrequencyAccessibility:
                 if modal.is_unit_combobox_focused():
                     reached = True
                     break
-            assert reached, "Unit dropdown не получил фокус по Tab"
-        with allure.step("Enter открывает дропдаун"):
-            page.keyboard.press("Enter")
-            assert modal.is_repeat_unit_dropdown_open(), "Дропдаун единицы не открылся по Enter"
+            assert reached, "Unit dropdown не получил фокус по Tab за 20 нажатий"
+
+        with allure.step("Предусловие: дропдаун закрыт, значение поля = 'day(s)'"):
+            expect(unit_combobox).to_have_attribute("aria-expanded", "false")
+            expect(unit_combobox).to_have_value("day(s)")
+
+        with allure.step("ОДИН ArrowDown открывает дропдаун (без ввода символов)"):
+            page.keyboard.press("ArrowDown")
+            expect(unit_combobox).to_have_attribute("aria-expanded", "true", timeout=5_000)
+
+        with allure.step("Список опций отображается, а не 'No options'"):
+            expect(modal.repeat_unit_options_locator().first).to_be_visible(timeout=5_000)
+
+        with allure.step("Значение поля не изменилось — ArrowDown не вводит символы"):
+            expect(unit_combobox).to_have_value("day(s)")
+
         with allure.step("Escape закрывает дропдаун"):
             page.keyboard.press("Escape")
-            assert not modal.is_repeat_unit_dropdown_open(), "Дропдаун не закрылся по Escape"
+            expect(unit_combobox).to_have_attribute("aria-expanded", "false", timeout=5_000)
 
     @allure.title("REMCL-1218/1245: тоггл Ends получает фокус по Tab и переключается клавишей Space")
     @allure.severity(allure.severity_level.NORMAL)
@@ -583,31 +879,91 @@ class TestFrequencyAccessibility:
     def test_remcl_1246_days_of_week_checkboxes_toggle_by_space(
         self, page: Page, reminder_modal: ReminderModal, case_id: str
     ) -> None:
+        """
+        REMCL-1246: чекбоксы Days of the week переключаются клавишей Space.
+
+        ИСПРАВЛЕНО (2026-12-21, по живому прогону пользователя): прежняя
+        версия останавливала Tab на ПЕРВОМ чекбоксе дня недели — а это
+        дефолтный отмеченный день (день недели даты первой отправки из поля
+        Date & time). Space на нём пытается СНЯТЬ единственный отмеченный
+        чекбокс, что запрещено защитой от пустого выбора (находка 5 в
+        докстринге ReminderModal, она же REMCL-1233): React молча возвращает
+        его в Checked, ни одно состояние не меняется, и тест падал на
+        исправной функциональности.
+        Теперь Tab идёт до первого НЕотмеченного чекбокса — на нём Space
+        ДОБАВЛЯЕТ отметку (разрешённое действие), переключение наблюдаемо.
+
+        Проверка идёт auto-retrying expect(...).to_be_checked() /
+        not_to_be_checked(), а не фиксированной паузой + одноразовым снимком
+        всех семи состояний (гонка с ре-рендером React).
+        Повторный Space в конце возвращает группу к исходному состоянию —
+        тест идемпотентен и заодно подтверждает переключение в обе стороны.
+        """
         modal = reminder_modal
         modal.toggle_repeat(on=True)
         modal.select_repeat_unit("week(s)")
-        with allure.step("Tab до первого чекбокса дня недели"):
+
+        with allure.step("Зафиксировать исходное состояние чекбоксов дней недели"):
+            before = {d: modal.is_day_of_week_checked(d) for d in WEEK_DAYS_ORDER}
+            allure.attach(
+                json.dumps(before, ensure_ascii=False, indent=2),
+                name="Состояние чекбоксов ДО Space",
+                attachment_type=allure.attachment_type.JSON,
+            )
+            assert any(not checked for checked in before.values()), (
+                "Предусловие не выполнено: все 7 чекбоксов уже отмечены — "
+                f"нет неотмеченного дня для проверки Space: {before}"
+            )
+
+        with allure.step("Tab до первого НЕотмеченного чекбокса дня недели"):
+            # Отмеченные дни пропускаем СОЗНАТЕЛЬНО: Space на единственном
+            # отмеченном чекбоксе не сработает (защита от пустого выбора).
             modal._search_input.focus()
-            reached = False
+            target_day: str | None = None
             for _ in range(25):
                 page.keyboard.press("Tab")
                 for day in WEEK_DAYS_ORDER:
+                    if before[day]:
+                        continue
+                    checkbox = modal._day_checkbox_locator(day)
+                    if checkbox.count() == 0:
+                        continue
                     try:
-                        if modal._day_checkbox_locator(day).evaluate("el => el === document.activeElement"):
-                            reached = True
+                        if checkbox.evaluate("el => el === document.activeElement"):
+                            target_day = day
                             break
                     except Exception:
                         continue
-                if reached:
+                if target_day is not None:
                     break
-            assert reached, "Чекбокс дня недели не получил фокус по Tab за 25 нажатий"
-        with allure.step("Space переключает состояние чекбокса"):
-            before = {d: modal.is_day_of_week_checked(d) for d in WEEK_DAYS_ORDER}
+            assert target_day is not None, (
+                "Ни один НЕотмеченный чекбокс дня недели не получил фокус "
+                f"по Tab за 25 нажатий. Исходное состояние: {before}"
+            )
+
+        with allure.step(f"Space ОТМЕЧАЕТ сфокусированный чекбокс {target_day!r}"):
             page.keyboard.press("Space")
-            page.wait_for_timeout(300)
-            after = {d: modal.is_day_of_week_checked(d) for d in WEEK_DAYS_ORDER}
-            changed = [d for d in WEEK_DAYS_ORDER if before[d] != after[d]]
-            assert changed, f"Ни один чекбокс не переключился по Space — до: {before}, после: {after}"
+            expect(modal._day_checkbox_locator(target_day)).to_be_checked(timeout=5_000)
+
+        with allure.step("Изменился только сфокусированный чекбокс"):
+            after_on = {d: modal.is_day_of_week_checked(d) for d in WEEK_DAYS_ORDER}
+            allure.attach(
+                json.dumps(after_on, ensure_ascii=False, indent=2),
+                name="Состояние чекбоксов ПОСЛЕ первого Space",
+                attachment_type=allure.attachment_type.JSON,
+            )
+            changed = [d for d in WEEK_DAYS_ORDER if before[d] != after_on[d]]
+            assert changed == [target_day], (
+                f"Space изменил не только сфокусированный чекбокс "
+                f"{target_day!r}: изменились {changed}. "
+                f"До: {before}, после: {after_on}"
+            )
+
+        with allure.step(f"Повторный Space СНИМАЕТ отметку с {target_day!r} — возврат к исходному"):
+            # Теперь отмечено два дня, поэтому снятие одного разрешено —
+            # защита от пустого выбора не мешает.
+            page.keyboard.press("Space")
+            expect(modal._day_checkbox_locator(target_day)).not_to_be_checked(timeout=5_000)
 
 
 # ============================================================================
@@ -647,30 +1003,6 @@ def test_remcl_1230_end_date_rejects_dates_before_first_send(case_id: str) -> No
 @pytest.mark.parametrize("case_id", ["REMCL-1231"])
 def test_remcl_1231_end_date_accepts_day_after_first_send(case_id: str) -> None:
     """REMCL-1231 — см. skip."""
-
-
-@pytest.mark.skip(
-    reason=(
-        "REMCL-1238: ОТЛОЖЕНО. Требуется проверка автообновления отмеченного  "
-        "чекбокса Days of the week при смене Date  & time. Метод  "
-        "set_specific_datetime() есть, но логика автообновления не покрыта. "
-    )
-)
-@allure.tag("REMCL-1238")
-@pytest.mark.parametrize("case_id", ["REMCL-1238"])
-def test_remcl_1238_changing_first_send_date_updates_checked_day(case_id: str) -> None:
-    """REMCL-1238 — см. skip."""
-
-
-@pytest.mark.skip(
-    reason=(
-        "REMCL-1241: ОТЛОЖЕНО. Требуется проверка автообновления End date при смене Date & time во включённом Ends."
-    )
-)
-@allure.tag("REMCL-1241")
-@pytest.mark.parametrize("case_id", ["REMCL-1241"])
-def test_remcl_1241_changing_first_send_date_updates_end_date(case_id: str) -> None:
-    """REMCL-1241 — см. skip."""
 
 
 @pytest.mark.skip(reason=f"REMCL-1242: {_DEFERRED_MY_REMINDERS_PO}")

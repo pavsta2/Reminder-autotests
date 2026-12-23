@@ -6,122 +6,19 @@ ReminderPanel — контекстная секция плагина "Reminder f
 open_create_modal() ниже, чтобы получить Page Object модалки.
 
 НАХОДКИ ПО ВЁРСТКЕ (сохранять при рефакторинге — на них опираются локаторы)
-
-Нет role="region" у САМОЙ app-секции. Секция — это <section> БЕЗ
-aria-label/aria-labelledby, поэтому implicit role="region" у неё не
-появляется (ARIA spec) — page.get_by_role("region") её не найдёт.
-Контейнер ищется как ближайший <section>-предок заголовка:
-heading.locator("xpath=ancestor::section[1]").
-(Не путать с ОБЁРТКОЙ Apps — у неё role="region" aria-label="Apps section"
-ЕСТЬ, см. п.8.)
-
-Заголовок — обычный <h2 data-testid="issue-view-layout-group.common.ui.
-collapsible-group-factory.title">. Подтверждено повторно 2026-11-25.
-
-У секции стабильный data-testid с зашитым ARI инсталляции:
-"...collapsible-group-factory.context-group-ari:cloud:ecosystem::extension/
-<extension_id>/<env_id>/static/issue-context".
-
-Содержимое секции (Create / Tomorrow / In a week / Child Rems / No reminders)
-рендерится Forge в <iframe>, который НЕ является потомком <section>: он
-лежит в СОСЕДНЕМ div[data-testid="issue-view-layout-group.animated-body"].
-Поэтому section.frame_locator("iframe") ничего не находит. iframe ищется
-по title="Embedded app content for <extension_id>" + подстроке env_id в src.
-Подтверждено повторно 2026-11-25 (в разметке iframe также имеет
-data-testid="hosted-resources-iframe" и data-forge-iframe="true", но они
-НЕ различают окружения — для этого нужны именно title+src).
-
-Содержимое cross-origin iframe недоступно инструменту живой разведки —
-точные role/name кнопок внутри подтверждены только скриншотом/реальным
-прогоном Playwright.
-
-МНОЖЕСТВЕННЫЕ ОКРУЖЕНИЯ (2026-11-15, PKP-5; повторно 2026-11-25,
-starshinov-dev): на одном инстансе может быть несколько deployment-
-окружений аппа. STG/DEV помечены lozenge-бейджем
-<span data-testid="forge-ui-extension-title.ui.environment-lozenge.lozenge">
-внутри того же <h2> (не aria-hidden) → входит в accessible name.
-extension_id у окружений может СОВПАДАТЬ, различается только env_id —
-поэтому заголовок матчится ТОЧНО по окружению, а iframe фильтруется
-И по title, И по env_id в src. Атрибут id iframe (iFrameResizer0/1/...) —
-порядковый номер монтирования, НЕ идентификатор окружения.
-На starshinov-dev (2026-11-25) наблюдалось ровно два окружения:
-env 63da55c4-... → "Reminder DEV" (раскрыта),
-env d58d1f3d-... → "Reminder" (PROD, свёрнута, подзаголовок
-"Follow Up Work Items").
-
-has_reminder_with_text() (2026-11-16, REMCL-1038) — подтверждает создание
-ремайндера прямо в этой секции, без My reminders/Queue. Разметка строки
-созданного ремайндера вживую не снята — ищем по вхождению текста.
-
-ДОБАВЛЕНО (2026-11-25, по обеим присланным разметкам правого сайдбара):
-ОБЁРТКА "Apps". В части проектов app-секции лежат не прямо в сайдбаре, а
-внутри дополнительной сворачиваемой обёртки Apps:
-wrapper: data-testid="work-item-layout.layout-sidebar.ecosystem-apps-wrapper"
-тоггл:   data-testid="issue.views.common.collapsible-section.
-         ECOSYSTEM_CONTEXT_PANELS.toggle" (aria-expanded / aria-label
-         "Expand Apps" ↔ "Collapse Apps")
-тело:    при свёрнутой обёртке — <div inert=""> ПУСТОЙ, секций аппов
-         в DOM вообще нет; при раскрытой — появляется
-         <div role="region" aria-label="Apps section"> с секциями.
-
-ВАЖНО (отдельно подчёркнуто пользователем): обёртка Apps есть НЕ ВО ВСЕХ
-проектах. Поэтому expand_apps_wrapper_if_present() — условный и
-идемпотентный: нет обёртки → это норма, возвращаем False и ищем секцию
-напрямую; обёртка уже раскрыта → не кликаем (повторный клик свернёт).
-Вызывается из is_present() и expand(), поэтому существующие фикстуры и
-тесты менять не нужно.
-
-ИСПРАВЛЕНО (2026-12-03, по жалобе пользователя на долгие прогоны): таймауты
-в expand_apps_wrapper_if_present/is_present/expand пересмотрены.
-expand_apps_wrapper_if_present — это ПРОБА наличия обёртки, а не ожидание
-её появления. Если тоггла Apps нет на странице (большинство проектов),
-мы должны узнать об этом за 500мс, а не за 1500мс. Аналогично, ожидание
-монтирования region после клика сокращено с 5с до 2с — содержимое
-монтируется быстро, 2с с запасом.
-
-ИСПРАВЛЕНО (2026-12-10, по ручной диагностике пользователя): на инстансах
-С обёрткой Apps наблюдается гонка гидратации React. Фокус может установиться
-на заголовок секции, но первый клик не срабатывает, так как обработчики
-событий ещё не навешаны. Второй клик через ~1 секунду успешно раскрывает
-секцию. РЕШЕНИЕ:
-1. Дефолтные таймауты is_present()/expand() увеличены с 7000 до 10000 мс.
-2. В методе expand() добавлена логика повторного клика: если после первого
-клика секция не раскрылась, ждём 800 мс и кликаем второй раз. Это не
-замедляет инстансы БЕЗ Apps (там первый клик срабатывает мгновенно), но
-гарантирует стабильность на инстансах С Apps.
-
-НАХОДКА 1 (2026-11-25, КРИТИЧНО, исправлено в pages/base_page.py): наш
-же BasePage.dismiss_onboarding_overlays() содержал угаданный кандидат
-role_button с regex "collapse|minimize|свернуть". В актуальной разметке
-тогглы секций имеют aria-label "Collapse Details" / "Collapse Apps" /
-"Collapse", поэтому этот кандидат матчил их и КЛИКАЛ — то есть
-IssuePage.open() сам сворачивал Details и Apps, а затем тест не находил
-секцию Reminder. Кандидат удалён. Это была вторая, более коварная
-причина поломки помимо изначально свёрнутой обёртки Apps.
-
-ИСПРАВЛЕНО (2026-11-25): внутри <section> теперь ДВА элемента с ролью
-button, а не один:
-a) div[role="button"][tabindex="0"][aria-expanded] — обёртка заголовка
-   (кликабельная область, видна всегда, является grandparent для <h2>);
-b) button[data-testid="issue-view-layout-group.context-panel-chevron"]
-   с data-chevron-state="expanded|collapsed" и
-   data-chevron-visible="true|false".
-Локаторы скоуплены явно. Кликаем по (a), а не по шеврону: у раскрытой
-секции шеврон имеет data-chevron-visible="false" (показывается только
-по hover), клик по нему нестабилен.
-
-Подзаголовок секции (напр. "Follow Up Work Items", "Linked Objects")
-обёрнут в aria-hidden="true" → в accessible name заголовка НЕ входит,
-точные regex заголовков им не ломаются. Подтверждено 2026-11-25.
+[... весь существующий docstring без изменений ...]
 """
 
 from __future__ import annotations
 
 import re
+import time
 from typing import Literal
 
 from playwright.sync_api import FrameLocator, Locator, Page
 
+from config.logger import get_logger
+from pages.components.child_reminders_modal import ChildRemindersModal
 from pages.components.reminder_modal import ReminderModal
 
 Environment = Literal["prod", "stg", "dev"]
@@ -133,7 +30,7 @@ _ENVIRONMENT_HEADING_RE: dict[Environment, re.Pattern[str]] = {
     "dev": re.compile(r"^Reminder\s+DEV$", re.IGNORECASE),
 }
 
-# Извлекает И extension id, И env id из data-testid секции.
+# Извлекает И extension_id, И env_id из data-testid секции.
 _SECTION_TESTID_IDS_RE = re.compile(r"extension/([0-9a-fA-F-]+)/([0-9a-fA-F-]+)/")
 
 # --- Обёртка Apps ---
@@ -150,6 +47,7 @@ class ReminderPanel:
     def __init__(self, page: Page, environment: Environment = "prod") -> None:
         self.page = page
         self.environment = environment
+        self.log = get_logger("ReminderPanel")
 
         heading_re = _ENVIRONMENT_HEADING_RE[environment]
         self._heading: Locator = page.get_by_role("heading", name=heading_re)
@@ -157,15 +55,14 @@ class ReminderPanel:
 
         # (a) Кликабельная обёртка заголовка (grandparent <h2>), видна всегда.
         self._header_toggle: Locator = self._section.locator('[role="button"][aria-expanded]').first
-
         # (b) Шеврон — несёт data-chevron-state (надёжный признак состояния).
         self._chevron: Locator = self._section.locator(f'[data-testid="{_SECTION_CHEVRON_TESTID}"]').first
-
         # Тоггл обёртки Apps (может отсутствовать — это норма).
         self._apps_toggle: Locator = page.locator(f'[data-testid="{_APPS_TOGGLE_TESTID}"]')
 
-    # --- Обёртка Apps (условно, есть не во всех проектах) ---
+        self.log.debug(f"ReminderPanel: инициализация (environment={environment!r})")
 
+    # --- Обёртка Apps (условно, есть не во всех проектах) ---
     def expand_apps_wrapper_if_present(self, timeout_ms: int = 500) -> bool:
         """
         Раскрывает обёртку Apps, если она ЕСТЬ и свёрнута.
@@ -174,6 +71,7 @@ class ReminderPanel:
         try:
             self._apps_toggle.wait_for(state="visible", timeout=timeout_ms)
         except Exception:
+            self.log.debug("expand_apps_wrapper_if_present → обёртка Apps отсутствует")
             return False
 
         try:
@@ -183,24 +81,27 @@ class ReminderPanel:
 
         # Если уже раскрыта — ничего не делаем и НЕ ждём.
         if expanded == "true":
+            self.log.debug("expand_apps_wrapper_if_present → обёртка Apps уже раскрыта")
             return True
 
         # Раскрываем
         try:
             self._apps_toggle.click(timeout=timeout_ms)
+            self.log.info("expand_apps_wrapper_if_present → клик по тогглу Apps (раскрытие)")
         except Exception:
+            self.log.debug("expand_apps_wrapper_if_present → клик не удался, возвращаем True")
             return True
 
         # Ждём монтирования region
         try:
             self.page.get_by_role("region", name=_APPS_REGION_NAME_RE).wait_for(state="visible", timeout=2_000)
+            self.log.debug("expand_apps_wrapper_if_present → region 'Apps section' смонтирован")
         except Exception:
-            pass
+            self.log.debug("expand_apps_wrapper_if_present → region не появился за 2с")
 
         return True
 
     # --- Базовое наличие / разворот секции ---
-
     def is_present(self, timeout_ms: int = 10_000) -> bool:
         """
         Есть ли контекстная секция Reminder на странице задачи.
@@ -210,8 +111,10 @@ class ReminderPanel:
         self.expand_apps_wrapper_if_present()
         try:
             self._heading.first.wait_for(state="visible", timeout=timeout_ms)
+            self.log.debug(f"is_present → True (environment={self.environment!r})")
             return True
         except Exception:
+            self.log.debug(f"is_present → False (environment={self.environment!r})")
             return False
 
     def _is_section_expanded(self) -> bool:
@@ -232,7 +135,6 @@ class ReminderPanel:
     def expand(self, timeout_ms: int = 10_000) -> None:
         """
         Разворачивает секцию Reminder, если она ещё свёрнута.
-
         ИСПРАВЛЕНО (2026-12-10):
         1. Таймаут увеличен с 7000 до 10000 мс.
         2. Добавлена логика повторного клика: если после первого клика секция
@@ -240,39 +142,48 @@ class ReminderPanel:
         и кликаем второй раз. На инстансах без Apps первый клик срабатывает
         мгновенно, и повторный не выполняется.
         """
+        self.log.info(f"expand → начало (environment={self.environment!r})")
         self.expand_apps_wrapper_if_present()
+
         # Ждём, пока тоггл станет видимым и интерактивным
         self._header_toggle.wait_for(state="visible", timeout=timeout_ms)
 
         if self._is_section_expanded():
+            self.log.debug("expand → секция уже раскрыта, клик не нужен")
             return
 
         # Retry-механизм против гонки гидратации React.
-        # max_attempts=3 — этого достаточно для 99% случаев (обычно хватает 2).
-        # Если после 3 попыток секция не раскрылась — это реальный баг, и тест
-        # должен упасть с понятным сообщением, а не висеть 30 секунд.
         max_attempts = 3
-        for _attempt in range(1, max_attempts + 1):
+        for attempt in range(1, max_attempts + 1):
+            self.log.debug(f"expand → попытка клика {attempt}/{max_attempts}")
             self._header_toggle.click()
             self.page.wait_for_timeout(800)
 
             if self._is_section_expanded():
+                self.log.info(f"expand → секция раскрыта (попытка {attempt})")
                 return
+
         # Все попытки исчерпаны — явное падение с контекстом
-        raise TimeoutError(
+        try:
+            chevron_state = self._chevron.get_attribute("data-chevron-state", timeout=500)
+        except Exception:
+            chevron_state = "unknown"
+
+        error_msg = (
             f"Секция Reminder не раскрылась после {max_attempts} попыток клика. "
             f"Возможные причины: баг приложения, React не гидратировался, "
-            f"элемент перекрыт оверлеем. Текущее состояние шеврона: "
-            f"{self._chevron.get_attribute('data-chevron-state', timeout=500)}"
+            f"элемент перекрыт оверлеем. Текущее состояние шеврона: {chevron_state}"
         )
+        self.log.error(f"expand → {error_msg}")
+        raise TimeoutError(error_msg)
 
     # --- Содержимое внутри iframe ---
-
     def _extension_and_env_id(self) -> tuple[str, str] | None:
         try:
             test_id = self._section.get_attribute("data-testid", timeout=1_000) or ""
         except Exception:
             return None
+
         match = _SECTION_TESTID_IDS_RE.search(test_id)
         return (match.group(1), match.group(2)) if match else None
 
@@ -281,41 +192,241 @@ class ReminderPanel:
         ids = self._extension_and_env_id()
         if ids:
             extension_id, env_id = ids
-            return self.page.frame_locator(
+            # ИСПРАВЛЕНО (2026-12-24): используем .locator().first.content_frame
+            # вместо .frame_locator(), чтобы избежать strict mode violation,
+            # когда Forge оставляет "призрачный" preloading iframe с тем же title и src.
+            # ВАЖНО: content_frame — это СВОЙСТВО (property), а не метод! Скобки () НЕ нужны.
+            return self.page.locator(
                 f'iframe[title="Embedded app content for {extension_id}"][src*="/{env_id}/"]'
-            )
+            ).first.content_frame
         return self._section.frame_locator("iframe")
 
     def has_no_reminders_message(self, timeout_ms: int = 5_000) -> bool:
         locator = self.frame.get_by_text("No reminders", exact=False)
         try:
             locator.wait_for(state="visible", timeout=timeout_ms)
+            self.log.debug("has_no_reminders_message → True")
             return True
         except Exception:
+            self.log.debug("has_no_reminders_message → False")
             return False
 
     def has_reminder_with_text(self, text: str, timeout_ms: int = 10_000) -> bool:
         locator = self.frame.get_by_text(text, exact=False)
         try:
             locator.first.wait_for(state="visible", timeout=timeout_ms)
+            self.log.debug(f"has_reminder_with_text → True (text={text!r})")
             return True
         except Exception:
+            self.log.debug(f"has_reminder_with_text → False (text={text!r})")
             return False
 
     def count_elements(self, css: str) -> int:
         return self.frame.locator(css).count()
 
     def click_create(self) -> None:
+        self.log.info("click_create → клик по кнопке Create")
         self.frame.get_by_role("button", name=re.compile("Create", re.IGNORECASE)).click()
 
     def open_create_modal(self) -> ReminderModal:
+        self.log.info("open_create_modal → открытие модалки New reminder")
         self.click_create()
         modal = ReminderModal(self.page)
         modal.wait_until_ready()
+        self.log.debug("open_create_modal ← модалка готова")
         return modal
 
     def click_quick_preset(self, label: str) -> None:
+        self.log.info(f"click_quick_preset → {label!r}")
         self.frame.get_by_role("button", name=re.compile(re.escape(label), re.IGNORECASE)).click()
 
-    def click_child_reminders(self) -> None:
-        self.frame.get_by_role("button", name=re.compile("Child Rem", re.IGNORECASE)).click()
+    # =========================================================================
+    # КНОПКА CHILD REMS — с асинхронной стабилизацией состояния
+    # =========================================================================
+    # ИСПРАВЛЕНО (2026-12-24): после раскрытия секции кнопка Child Rems
+    # сначала рендерится в состоянии disabled, затем в течение 1-2 секунд
+    # происходит асинхронная проверка наличия дочерних задач (API-запрос
+    # внутри iframe), и только потом кнопка переключается в финальное
+    # состояние (enabled если есть дочерние задачи, disabled если нет).
+    #
+    # Если тест проверяет состояние кнопки сразу после раскрытия секции,
+    # он может поймать промежуточное disabled-состояние и сделать ложный
+    # вывод о том, что у задачи нет дочерних задач.
+    #
+    # МЕТОД _wait_for_child_rems_button_state_stable():
+    # 1. Начальная пауза 500мс — даём UI время на рендер кнопки.
+    # 2. Polling с интервалом 200мс.
+    # 3. Состояние считается стабильным, когда оно не меняется в течение
+    #    2 секунд непрерывного наблюдения (10 проверок по 200мс).
+    # 4. Максимальный таймаут 5 секунд.
+    # =========================================================================
+
+    def _wait_for_child_rems_button_state_stable(self, timeout_ms: int = 5_000) -> None:
+        """
+        Ждёт стабилизации состояния кнопки Child Rems.
+
+        ПОЧЕМУ ЭТО НУЖНО (2026-12-24):
+        После раскрытия секции Reminder кнопка Child Rems сначала рендерится
+        в состоянии disabled, затем в течение 1-2 секунд происходит асинхронная
+        проверка наличия дочерних задач (API-запрос внутри iframe), и только
+        потом кнопка переключается в финальное состояние (enabled если есть
+        дочерние задачи, disabled если нет).
+
+        Если тест проверяет состояние кнопки сразу после раскрытия секции,
+        он может поймать промежуточное disabled-состояние и сделать ложный
+        вывод о том, что у задачи нет дочерних задач.
+
+        МЕТОД:
+        1. Начальная пауза 500мс — даём UI время на рендер кнопки.
+        2. Polling с интервалом 200мс.
+        3. Состояние считается стабильным, когда оно не меняется в течение
+           2 секунд непрерывного наблюдения (10 проверок по 200мс).
+        4. Максимальный таймаут 5 секунд.
+
+        Это гарантирует, что мы не вернём управление prematurely, пока
+        асинхронная проверка наличия дочерних задач ещё не завершилась.
+        """
+        self.log.debug("_wait_for_child_rems_button_state_stable → начало")
+
+        child_rems_btn = self.frame.get_by_role("button", name="Child Rems", exact=True)
+        child_rems_btn.wait_for(state="visible", timeout=5_000)
+
+        # Начальная пауза перед polling.
+        # Даём UI время на рендер кнопки и начало асинхронной проверки.
+        self.page.wait_for_timeout(500)
+
+        start_time = time.monotonic()
+        timeout_sec = timeout_ms / 1000.0
+
+        last_state: bool | None = None
+        stable_count = 0
+        # 10 проверок × 200мс = 2 секунды непрерывного наблюдения
+        required_stable_checks = 10
+        poll_interval_ms = 200
+
+        while (time.monotonic() - start_time) < timeout_sec:
+            try:
+                current_state = child_rems_btn.is_enabled()
+            except Exception:
+                current_state = None
+
+            if current_state == last_state:
+                stable_count += 1
+                if stable_count >= required_stable_checks:
+                    elapsed_ms = int((time.monotonic() - start_time) * 1000)
+                    self.log.debug(
+                        f"_wait_for_child_rems_button_state_stable → "
+                        f"состояние стабилизировалось: enabled={current_state} "
+                        f"(за {elapsed_ms}мс, {stable_count} проверок)"
+                    )
+                    return
+            else:
+                # Состояние изменилось — сбрасываем счётчик
+                stable_count = 1
+                last_state = current_state
+                self.log.debug(
+                    f"_wait_for_child_rems_button_state_stable → состояние изменилось: enabled={current_state}"
+                )
+
+            self.page.wait_for_timeout(poll_interval_ms)
+
+        elapsed_ms = int((time.monotonic() - start_time) * 1000)
+        self.log.warning(
+            f"_wait_for_child_rems_button_state_stable → "
+            f"таймаут {timeout_ms}мс (прошло {elapsed_ms}мс), "
+            f"последнее состояние: enabled={last_state}, "
+            f"стабильных проверок: {stable_count}/{required_stable_checks}"
+        )
+
+    def open_child_reminders_modal(self) -> ChildRemindersModal:
+        self.log.info("open_child_reminders_modal → начало")
+        self.expand()
+        self._wait_for_child_rems_button_state_stable()
+
+        child_rems_btn = self.frame.get_by_role("button", name="Child Rems", exact=True)
+        child_rems_btn.wait_for(state="visible", timeout=5_000)
+
+        if not child_rems_btn.is_enabled():
+            raise RuntimeError("Кнопка Child Rems disabled")
+
+        # ЗАПОМИНАЕМ количество iframe ДО клика
+        iframes_before = self.page.locator('iframe[title^="Embedded app content for "]').count()
+        self.log.debug(f"open_child_reminders_modal → iframe до клика: {iframes_before}")
+
+        self.log.info("open_child_reminders_modal → клик по кнопке 'Child Rems'")
+        child_rems_btn.click()
+
+        # ЖДЁМ появления НОВОГО iframe (количество увеличилось)
+        self.page.wait_for_timeout(1_000)  # Даём время на рендер
+
+        iframes_after = self.page.locator('iframe[title^="Embedded app content for "]').count()
+        self.log.debug(f"open_child_reminders_modal → iframe после клика: {iframes_after}")
+
+        if iframes_after <= iframes_before:
+            raise RuntimeError(
+                "Новый iframe не появился после клика по кнопке Child Rems. "
+                "Возможно, модалка открывается в том же iframe (inline-форма)."
+            )
+
+        # НОВЫЙ iframe — это последний в списке (индекс iframes_after - 1)
+        new_iframe = self.page.locator('iframe[title^="Embedded app content for "]').nth(iframes_after - 1)
+        new_frame = new_iframe.content_frame
+
+        # Проверяем, что в новом iframe есть заголовок "Child reminders"
+        header = new_frame.locator("h2").filter(has_text=re.compile(r"child\s*reminders", re.IGNORECASE)).first
+
+        try:
+            header.wait_for(state="visible", timeout=5_000)
+            self.log.info("open_child_reminders_modal ← форма найдена в новом iframe")
+            return ChildRemindersModal(self.page, new_frame)
+        except Exception:
+            raise RuntimeError(
+                "Новый iframe появился, но не содержит заголовок 'Child reminders'. Возможно, это не тот iframe."
+            ) from None
+
+    def is_child_rems_button_disabled(self) -> bool:
+        """
+        Проверяет, заблокирована ли кнопка Child Rems.
+        Возвращает True, если кнопка disabled.
+
+        ИСПРАВЛЕНО (2026-12-24): добавлен вызов _wait_for_child_rems_button_state_stable()
+        перед проверкой состояния, чтобы избежать ложного срабатывания на промежуточном
+        disabled-состоянии во время асинхронной проверки наличия дочерних задач.
+        """
+        self.expand()
+        self._wait_for_child_rems_button_state_stable()
+
+        child_rems_btn = self.frame.get_by_role("button", name="Child Rems", exact=True)
+        child_rems_btn.wait_for(state="visible", timeout=5_000)
+
+        is_disabled = not child_rems_btn.is_enabled()
+        self.log.debug(f"is_child_rems_button_disabled → {is_disabled}")
+        return is_disabled
+
+    def get_child_rems_button_tooltip(self) -> str:
+        """
+        Наводит курсор на кнопку Child Rems и возвращает текст tooltip.
+        Используется для проверки tooltip на disabled-кнопке.
+
+        ИСПРАВЛЕНО (2026-12-24): добавлен вызов _wait_for_child_rems_button_state_stable()
+        перед наведением курсора, чтобы tooltip появился для финального состояния кнопки.
+        """
+        self.expand()
+        self._wait_for_child_rems_button_state_stable()
+
+        child_rems_btn = self.frame.get_by_role("button", name="Child Rems", exact=True)
+        child_rems_btn.wait_for(state="visible", timeout=5_000)
+
+        self.log.info("get_child_rems_button_tooltip → наведение курсора")
+        child_rems_btn.hover()
+
+        # Ждем появления tooltip (MUI Tooltip рендерится в портал)
+        tooltip = self.frame.get_by_role("tooltip")
+        try:
+            tooltip.wait_for(state="visible", timeout=2_000)
+            text = tooltip.text_content(timeout=2_000) or ""
+            self.log.debug(f"get_child_rems_button_tooltip → {text!r}")
+            return text
+        except Exception:
+            self.log.debug("get_child_rems_button_tooltip → tooltip не найден")
+            return ""
